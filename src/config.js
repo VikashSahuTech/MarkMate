@@ -1,0 +1,55 @@
+import dotenv from 'dotenv';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+dotenv.config();
+
+export const config = {
+  port: Number(process.env.PORT || 8080),
+  geminiApiKey: process.env.GEMINI_API_KEY || '',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+  firestoreProjectId: process.env.FIRESTORE_PROJECT_ID || '',
+  sheetsSpreadsheetId: process.env.GOOGLE_SHEETS_SPREADSHEET_ID || '',
+  sheetsRange: process.env.GOOGLE_SHEETS_RANGE || 'Sheet1!A:I',
+  workspaceAccessToken: process.env.GOOGLE_WORKSPACE_ACCESS_TOKEN || '',
+  dataDir: process.env.DATA_DIR || './data',
+};
+
+export function isGeminiConfigured() {
+  return Boolean(
+    config.geminiApiKey && config.geminiApiKey !== 'your_google_ai_studio_api_key_here'
+  );
+}
+
+/**
+ * Updates runtime config and persists non-empty settings to .env for convenience.
+ */
+export async function updateRuntimeSettings(updates) {
+  if (typeof updates.geminiApiKey === 'string' && updates.geminiApiKey.trim()) {
+    config.geminiApiKey = updates.geminiApiKey.trim();
+  }
+  if (typeof updates.geminiModel === 'string' && updates.geminiModel.trim()) {
+    config.geminiModel = updates.geminiModel.trim();
+  }
+  if (typeof updates.sheetsSpreadsheetId === 'string') {
+    config.sheetsSpreadsheetId = updates.sheetsSpreadsheetId.trim();
+  }
+  if (typeof updates.sheetsRange === 'string' && updates.sheetsRange.trim()) {
+    config.sheetsRange = updates.sheetsRange.trim();
+  }
+  if (typeof updates.workspaceAccessToken === 'string') {
+    config.workspaceAccessToken = updates.workspaceAccessToken.trim();
+  }
+
+  const envPath = path.resolve(process.cwd(), '.env');
+  const lines = [
+    `PORT=${config.port}`,
+    `GEMINI_API_KEY=${config.geminiApiKey}`,
+    `GEMINI_MODEL=${config.geminiModel}`,
+    `FIRESTORE_PROJECT_ID=${config.firestoreProjectId}`,
+    `GOOGLE_SHEETS_SPREADSHEET_ID=${config.sheetsSpreadsheetId}`,
+    `GOOGLE_SHEETS_RANGE=${config.sheetsRange}`,
+    `GOOGLE_WORKSPACE_ACCESS_TOKEN=${config.workspaceAccessToken}`,
+  ];
+  await fs.writeFile(envPath, `${lines.join('\n')}\n`, 'utf8');
+}

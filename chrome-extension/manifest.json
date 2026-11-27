@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "MarkMate Side Panel for Google Classroom",
+  "version": "1.0.0",
+  "description": "Grade handwritten answer sheets alongside Google Classroom and push teacher-approved marks without switching tabs.",
+  "permissions": ["sidePanel", "activeTab"],
+  "host_permissions": [
+    "http://localhost:8080/*",
+    "https://classroom.google.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "action": {
+    "default_title": "Open MarkMate Side Panel"
+  }
+}

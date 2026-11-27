@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarkMate Side Panel</title>
+  <style>
+    body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: #08281c; color: #f4f8f6; padding: 12px; }
+    .hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .hdr h2 { margin: 0; font-size: 1rem; color: #f0b400; }
+    .badge { font-size: 0.72rem; background: #164834; padding: 3px 8px; border-radius: 999px; }
+    .card { background: #fff; color: #0f241c; border-radius: 10px; padding: 12px; margin-bottom: 10px; font-size: 0.85rem; }
+    select, input, button { width: 100%; margin-top: 6px; padding: 8px; border-radius: 8px; border: 1px solid #d8e5df; box-sizing: border-box; font-size: 0.84rem; }
+    button { border: none; font-weight: 700; cursor: pointer; background: #137a4b; color: #fff; }
+    button.accent { background: #f0b400; color: #08281c; }
+    .quote { background: #eef7f2; border-left: 3px solid #137a4b; padding: 6px 8px; margin-top: 6px; font-size: 0.78rem; }
+    .status { font-size: 0.78rem; margin-top: 8px; color: #137a4b; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <h2>MarkMate Side Panel</h2>
+    <span class="badge" id="tabBadge">Checking tab...</span>
+  </div>
+
+  <div class="card">
+    <strong>1. Grade Handwritten Sheet</strong>
+    <select id="spRubric"></select>
+    <input type="file" id="spFile" accept="image/*" />
+    <button id="spGradeBtn">Grade Sheet with Gemini</button>
+    <button id="spDemoBtn" class="accent">Load Demo Sheet</button>
+  </div>
+
+  <div class="card" id="spReviewCard" style="display:none;">
+    <strong id="spStudent">Student</strong>
+    <div id="spScore" style="font-weight:800;margin:4px 0;"></div>
+    <div id="spEvidence"></div>
+    <select id="spCourse"></select>
+    <select id="spWork"></select>
+    <button id="spApprovePush">Approve &amp; Push to Classroom</button>
+    <div class="status" id="spStatus"></div>
+  </div>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

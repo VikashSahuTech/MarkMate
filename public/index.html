@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarkMate — Teacher-in-Control Handwritten Grading</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">M</div>
+      <div>
+        <h1>MarkMate</h1>
+        <p class="subtitle">Handwritten answer grading with Gemini — teacher always in control</p>
+      </div>
+    </div>
+    <div class="status-pills" id="statusPills">
+      <span class="pill" id="pillGemini">Checking Gemini...</span>
+      <span class="pill" id="pillStorage">Storage...</span>
+      <button type="button" class="btn btn-accent btn-sm" id="btnSettings">API &amp; Workspace Keys</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 4-Step Flow Banner -->
+    <section class="steps-bar">
+      <div class="step active" id="step1Indicator"><span>1</span> Capture &amp; Rubric</div>
+      <div class="step" id="step2Indicator"><span>2</span> Read Handwriting</div>
+      <div class="step" id="step3Indicator"><span>3</span> Score + Evidence</div>
+      <div class="step" id="step4Indicator"><span>4</span> Teacher Approves</div>
+    </section>
+
+    <div class="workspace-grid">
+      <!-- Left Column: Capture & Rubric -->
+      <section class="card capture-card">
+        <div class="card-header">
+          <h2>1. Capture Answer Sheet</h2>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnNewRubric">+ New Rubric</button>
+        </div>
+
+        <form id="gradeForm">
+          <label class="field-label" for="rubricSelect">Teacher Rubric</label>
+          <select id="rubricSelect" class="input"></select>
+
+          <div id="rubricPreview" class="rubric-preview"></div>
+
+          <label class="field-label" for="sheetInput">Answer Sheet Photo (Camera or Upload)</label>
+          <div class="upload-zone" id="uploadZone">
+            <input
+              type="file"
+              id="sheetInput"
+              accept="image/*"
+              capture="environment"
+              hidden
+            />
+            <div id="uploadPlaceholder">
+              <p class="upload-title">Tap to photograph or drop an answer sheet</p>
+              <p class="upload-hint">Supports English, Hindi, Kannada &amp; mixed scripts (JPG, PNG, WebP)</p>
+            </div>
+            <img id="uploadPreviewImg" class="upload-preview hidden" alt="Answer sheet preview" />
+          </div>
+
+          <label class="field-label" for="teacherNotes">Optional Teacher Notes</label>
+          <input
+            type="text"
+            id="teacherNotes"
+            class="input"
+            placeholder="e.g. Award half marks for partial diagrams"
+          />
+
+          <div class="action-row">
+            <button type="submit" class="btn btn-primary" id="btnGrade">
+              Grade with Gemini
+            </button>
+            <button type="button" class="btn btn-accent" id="btnDemoSample">
+              Try Demo Sheet
+            </button>
+          </div>
+        </form>
+
+        <div id="errorBanner" class="alert alert-error hidden"></div>
+      </section>
+
+      <!-- Right Column: Review & Approve -->
+      <section class="card review-card">
+        <div class="card-header">
+          <div>
+            <h2>2–4. Review, Edit &amp; Approve</h2>
+            <p class="muted" id="reviewMeta">Grade or load a sheet to review Gemini's evidence and marks.</p>
+          </div>
+          <div class="score-badge hidden" id="totalScoreBadge">0 / 0</div>
+        </div>
+
+        <div id="emptyReviewState" class="empty-state">
+          <p>No sheet loaded yet.</p>
+          <p class="muted">Upload a handwritten answer sheet or click <strong>Try Demo Sheet</strong> to see evidence-quoted grading in action.</p>
+        </div>
+
+        <div id="reviewContent" class="hidden">
+          <div class="student-bar">
+            <div>
+              <label class="field-label-inline">Student:</label>
+              <input type="text" id="studentNameInput" class="input-inline" />
+            </div>
+            <div class="lang-chips" id="languageChips"></div>
+          </div>
+
+          <div class="questions-list" id="questionsList"></div>
+
+          <div class="summary-box">
+            <h3>Weak Topics &amp; Overall Summary</h3>
+            <div id="weakTopicsChips" class="chips-row"></div>
+            <textarea id="overallSummaryInput" class="input textarea" rows="2"></textarea>
+          </div>
+
+          <div class="approve-bar">
+            <button type="button" class="btn btn-primary" id="btnApprove">
+              Approve Marks
+            </button>
+            <button type="button" class="btn btn-accent" id="btnExportSheets" disabled>
+              Export to Google Sheets
+            </button>
+            <button type="button" class="btn btn-ghost" id="btnPushClassroom" disabled>
+              Push to Classroom
+            </button>
+            <button type="button" class="btn btn-ghost" id="btnCopyClassroom">
+              Copy for Classroom
+            </button>
+          </div>
+
+          <div class="classroom-bar hidden" id="classroomBar">
+            <select id="classroomCourseSelect" class="input"></select>
+            <select id="classroomWorkSelect" class="input"></select>
+            <button type="button" class="btn btn-primary btn-sm" id="btnConfirmPushClassroom">
+              Send Draft Grade
+            </button>
+          </div>
+
+          <div id="exportResultBox" class="export-box hidden"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Class History & Insights -->
+    <section class="card history-card">
+      <div class="card-header">
+        <h2>Recent Graded Sheets &amp; Class Weak Topics</h2>
+        <span class="muted" id="historyCount">0 submissions</span>
+      </div>
+      <div id="classInsights" class="chips-row"></div>
+      <div class="table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Rubric</th>
+              <th>Score</th>
+              <th>Weak Topics</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- New Rubric Modal -->
+  <dialog id="rubricModal" class="modal">
+    <form id="newRubricForm" class="modal-body">
+      <h3>Create Teacher Rubric</h3>
+      <label class="field-label">Rubric Title</label>
+      <input type="text" id="newRubricTitle" class="input" required placeholder="e.g. Class 8 Science Unit Test" />
+      <label class="field-label">Subject</label>
+      <input type="text" id="newRubricSubject" class="input" required placeholder="e.g. Science" />
+      <label class="field-label">Question Prompt</label>
+      <textarea id="newRubricPrompt" class="input textarea" rows="3" required placeholder="Q1 prompt: Explain evaporation"></textarea>
+      <div class="grid-2">
+        <div>
+          <label class="field-label">Max Marks</label>
+          <input type="number" id="newRubricMax" class="input" value="5" min="1" max="50" />
+        </div>
+        <div>
+          <label class="field-label">Marking Criteria</label>
+          <input type="text" id="newRubricCriteria" class="input" required placeholder="2 marks definition, 3 marks examples" />
+        </div>
+      </div>
+      <div class="action-row">
+        <button type="submit" class="btn btn-primary">Save Rubric</button>
+        <button type="button" class="btn btn-ghost" id="btnCloseModal">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Hackathon Gemini & Google Workspace Settings Modal -->
+  <dialog id="settingsModal" class="modal">
+    <form id="settingsForm" class="modal-body">
+      <h3>Hackathon Gemini &amp; Google Workspace Keys</h3>
+      <p class="muted">Paste your AI Studio key (<code>...hVHQ</code> / <code>...b-_Q</code>) and optional Workspace credentials. Saved to <code>.env</code> locally.</p>
+
+      <label class="field-label">Google AI Studio Gemini API Key</label>
+      <input type="password" id="cfgGeminiKey" class="input" placeholder="AIza..." />
+
+      <label class="field-label">Gemini Model</label>
+      <input type="text" id="cfgGeminiModel" class="input" value="gemini-2.5-flash" placeholder="gemini-2.5-flash or gemini-4-flash" />
+
+      <label class="field-label">Google Sheets Spreadsheet ID (optional)</label>
+      <input type="text" id="cfgSheetId" class="input" placeholder="e.g. 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms" />
+
+      <label class="field-label">Google Workspace OAuth Access Token (optional, for Sheets + Classroom)</label>
+      <input type="password" id="cfgWorkspaceToken" class="input" placeholder="ya29.a0..." />
+
+      <div class="action-row">
+        <button type="submit" class="btn btn-primary">Save &amp; Connect</button>
+        <button type="button" class="btn btn-ghost" id="btnCloseSettings">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>
