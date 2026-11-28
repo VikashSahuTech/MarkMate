@@ -128,8 +128,19 @@ All three handwritten-style test sheets below are bundled right inside the live 
 | ![English Sheet](public/samples/sheet1-english.png) | ![Hindi-English Sheet](public/samples/sheet2-hindi-english.png) | ![Kannada-English Sheet](public/samples/sheet3-kannada-english.png) |
 | *Rohan Verma — Full balanced equation & 3 comparison points* | *Priya Nair — Devanagari + English biological terms (~12.1s live)* | *Karthik Gowda — Kannada + English partial answer for override demo* |
 
-### Verified Live Evidence Quoting & Google Sheets Export
-![Live Export to Google Sheets](docs/assets/live-sheets-export.png)
+### Verified Live End-to-End Google Workspace Proof
+
+Every stage below was captured live from the production Cloud Run deployment (`markmate-4948181971.asia-south1.run.app`):
+
+| **1. Evidence-Quoted Review & 1-Click Sheets Export** | **2. Auto-Created Gradebook in Teacher's Google Drive** |
+| :---: | :---: |
+| ![Evidence Review & Sheets Export](docs/assets/proof-01-sheets-export-ui.png) | ![Auto-Created Google Sheet](docs/assets/proof-02-auto-created-sheet.png) |
+| *Verbatim quoted lines, weak-topic chips, editable marks & direct `Open Google Sheet ↗` link* | *`MarkMate — Approved Student Grades` auto-created with bold frozen headers & live rows* |
+
+| **3. 1-Click Push to Teacher's Google Classroom** | **4. Live Approved Breakdown Inside Google Classroom** |
+| :---: | :---: |
+| ![Classroom Push UI](docs/assets/proof-03-classroom-post-ui.png) | ![Google Classroom Live Post](docs/assets/proof-04-classroom-live-result.jpg) |
+| *Auto-creates the Classroom `CourseWork` assignment & posts approved score in one click* | *Structured question-by-question feedback & weak topics live inside Google Classroom* |
 
 ---
 
