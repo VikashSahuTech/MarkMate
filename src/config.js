@@ -7,7 +7,7 @@ dotenv.config();
 export const config = {
   port: Number(process.env.PORT || 8080),
   geminiApiKey: process.env.GEMINI_API_KEY || '',
-  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-4-hydrogen',
   firestoreProjectId: process.env.FIRESTORE_PROJECT_ID || '',
   sheetsSpreadsheetId: process.env.GOOGLE_SHEETS_SPREADSHEET_ID || '',
   sheetsRange: process.env.GOOGLE_SHEETS_RANGE || 'Sheet1!A:I',

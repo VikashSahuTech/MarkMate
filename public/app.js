@@ -122,6 +122,16 @@ function renderReview(submission) {
   el('exportResultBox').classList.add('hidden');
   el('classroomBar').classList.add('hidden');
 
+  const sheetWrap = el('reviewSheetPreviewWrap');
+  const sheetImg = el('reviewSheetImg');
+  if (submission.image_preview) {
+    sheetImg.src = submission.image_preview;
+    sheetImg.classList.remove('zoomed');
+    sheetWrap.classList.remove('hidden');
+  } else {
+    sheetWrap.classList.add('hidden');
+  }
+
   setActiveStep(submission.status === 'draft' ? 3 : 4);
 
   el('reviewMeta').textContent = `Status: ${submission.status.toUpperCase()} • ${submission.rubric_title}`;
@@ -200,6 +210,7 @@ function renderReview(submission) {
   const notApproved = submission.status === 'draft';
   el('btnExportSheets').disabled = notApproved;
   el('btnPushClassroom').disabled = notApproved;
+  el('btnDownloadCsv').disabled = notApproved;
 }
 
 async function handleGrade({ demo = false }) {
@@ -356,6 +367,37 @@ el('btnConfirmPushClassroom').addEventListener('click', async () => {
   }
 });
 
+el('reviewSheetImg').addEventListener('click', () => {
+  el('reviewSheetImg').classList.toggle('zoomed');
+});
+
+el('btnDownloadCsv').addEventListener('click', () => {
+  if (!state.activeSubmission) return;
+  const sub = state.activeSubmission;
+  const f = sub.teacher_final || sub.ai_draft;
+  const pct = Math.round((f.total_score / (f.max_total_score || 1)) * 100);
+  const qBreakdown = f.questions.map((q) => `${q.question_id}: ${q.score}/${q.max_score}`).join(' | ');
+  const header = 'Submission ID,Student,Rubric,Total Score,Max Score,Percentage,Weak Topics,Question Breakdown,Approved At';
+  const row = [
+    sub.id,
+    f.student_identifier,
+    sub.rubric_title,
+    f.total_score,
+    f.max_total_score,
+    `${pct}%`,
+    (f.overall_weak_topics || []).join(', ') || 'None',
+    qBreakdown,
+    sub.approved_at || new Date().toISOString(),
+  ]
+    .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+    .join(',');
+  const blob = new Blob([`${header}\n${row}\n`], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `markmate-${sub.id}.csv`;
+  a.click();
+});
+
 el('btnCopyClassroom').addEventListener('click', async () => {
   if (!state.activeSubmission) return;
   const f = state.activeSubmission.teacher_final;
@@ -400,7 +442,7 @@ el('newRubricForm').addEventListener('submit', async (e) => {
 
 el('btnSettings').addEventListener('click', async () => {
   const s = await api('/api/settings');
-  el('cfgGeminiModel').value = s.geminiModel || 'gemini-2.5-flash';
+  el('cfgGeminiModel').value = s.geminiModel || 'gemini-4-hydrogen';
   el('cfgSheetId').value = s.sheetsSpreadsheetId || '';
   el('settingsModal').showModal();
 });

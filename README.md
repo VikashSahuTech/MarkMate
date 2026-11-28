@@ -42,5 +42,5 @@ gcloud run deploy markmate \
   --source . \
   --region asia-south1 \
   --allow-unauthenticated \
-  --set-env-vars GEMINI_API_KEY=your_key,GEMINI_MODEL=gemini-2.5-flash,FIRESTORE_PROJECT_ID=your_project_id,GOOGLE_SHEETS_SPREADSHEET_ID=your_sheet_id
+  --set-env-vars GEMINI_API_KEY=your_key,GEMINI_MODEL=gemini-4-hydrogen,FIRESTORE_PROJECT_ID=your_project_id,GOOGLE_SHEETS_SPREADSHEET_ID=your_sheet_id
 ```
