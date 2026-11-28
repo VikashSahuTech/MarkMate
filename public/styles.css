@@ -405,9 +405,16 @@ body {
   padding: 12px;
   border-radius: 10px;
   background: #ecfdf3;
+  color: #0f241c;
   border: 1px solid #a6f4c5;
   font-size: 0.84rem;
   overflow-x: auto;
+}
+
+.export-box.export-error {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: #fecdca;
 }
 
 .alert {

@@ -257,7 +257,10 @@ export function createApp() {
 
       res.json({ submission, exportResult });
     } catch (err) {
-      if (err.message?.includes('Teacher approval is required')) {
+      if (
+        err.message?.includes('Teacher approval is required') ||
+        err.message?.includes('Access Token is missing')
+      ) {
         return res.status(400).json({ error: err.message });
       }
       next(err);
@@ -300,7 +303,10 @@ export function createApp() {
       });
       res.json({ submission, classroomResult });
     } catch (err) {
-      if (err.message?.includes('Teacher approval is required')) {
+      if (
+        err.message?.includes('Teacher approval is required') ||
+        err.message?.includes('Access Token is missing')
+      ) {
         return res.status(400).json({ error: err.message });
       }
       next(err);

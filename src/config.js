@@ -21,6 +21,12 @@ export function isGeminiConfigured() {
   );
 }
 
+function extractSpreadsheetId(input) {
+  const trimmed = input.trim();
+  const match = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  return match ? match[1] : trimmed;
+}
+
 /**
  * Updates runtime config and persists non-empty settings to .env for convenience.
  */
@@ -32,12 +38,12 @@ export async function updateRuntimeSettings(updates) {
     config.geminiModel = updates.geminiModel.trim();
   }
   if (typeof updates.sheetsSpreadsheetId === 'string') {
-    config.sheetsSpreadsheetId = updates.sheetsSpreadsheetId.trim();
+    config.sheetsSpreadsheetId = extractSpreadsheetId(updates.sheetsSpreadsheetId);
   }
   if (typeof updates.sheetsRange === 'string' && updates.sheetsRange.trim()) {
     config.sheetsRange = updates.sheetsRange.trim();
   }
-  if (typeof updates.workspaceAccessToken === 'string') {
+  if (typeof updates.workspaceAccessToken === 'string' && updates.workspaceAccessToken.trim()) {
     config.workspaceAccessToken = updates.workspaceAccessToken.trim();
   }
 

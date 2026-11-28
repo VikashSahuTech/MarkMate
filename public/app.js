@@ -284,6 +284,7 @@ el('btnApprove').addEventListener('click', async () => {
 el('btnExportSheets').addEventListener('click', async () => {
   if (!state.activeSubmission) return;
   showError('');
+  const box = el('exportResultBox');
   try {
     const { submission, exportResult } = await api(
       `/api/submissions/${state.activeSubmission.id}/export`,
@@ -291,13 +292,15 @@ el('btnExportSheets').addEventListener('click', async () => {
     );
     renderReview(submission);
     await loadSubmissions();
-    const box = el('exportResultBox');
-    box.classList.remove('hidden');
+    box.classList.remove('hidden', 'export-error');
     box.innerHTML =
       exportResult.mode === 'google-sheets'
         ? `<strong>Exported to Google Sheets!</strong> Range: <code>${exportResult.updatedRange}</code>`
         : `<strong>Export Ready (Local Preview):</strong> ${exportResult.message}<br><code>${exportResult.csvRow}</code>`;
   } catch (err) {
+    box.classList.remove('hidden');
+    box.classList.add('export-error');
+    box.innerHTML = `<strong>Export Failed:</strong> ${err.message}`;
     showError(err.message);
   }
 });

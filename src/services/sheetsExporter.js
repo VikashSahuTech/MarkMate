@@ -62,6 +62,13 @@ export async function exportSubmissionToSheet(submission, { workspaceToken = '' 
     };
   }
 
+  const token = workspaceToken || config.workspaceAccessToken;
+  if (!token && !process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+    throw new Error(
+      'Google Sheets ID is set, but Google Workspace OAuth Access Token is missing. Open "API & Workspace Keys" and paste your ya29... token from OAuth 2.0 Playground.'
+    );
+  }
+
   const auth = buildGoogleWorkspaceAuth(
     ['https://www.googleapis.com/auth/spreadsheets'],
     workspaceToken
