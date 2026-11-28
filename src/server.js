@@ -259,7 +259,8 @@ export function createApp() {
     } catch (err) {
       if (
         err.message?.includes('Teacher approval is required') ||
-        err.message?.includes('Access Token is missing')
+        err.message?.includes('Access Token is missing') ||
+        err.message?.includes('Invalid Workspace credential')
       ) {
         return res.status(400).json({ error: err.message });
       }
@@ -305,7 +306,8 @@ export function createApp() {
     } catch (err) {
       if (
         err.message?.includes('Teacher approval is required') ||
-        err.message?.includes('Access Token is missing')
+        err.message?.includes('Access Token is missing') ||
+        err.message?.includes('Invalid Workspace credential')
       ) {
         return res.status(400).json({ error: err.message });
       }

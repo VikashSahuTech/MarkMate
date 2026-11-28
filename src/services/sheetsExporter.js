@@ -65,7 +65,31 @@ export async function exportSubmissionToSheet(submission, { workspaceToken = '' 
   const token = workspaceToken || config.workspaceAccessToken;
   if (!token && !process.env.GOOGLE_APPLICATION_CREDENTIALS) {
     throw new Error(
-      'Google Sheets ID is set, but Google Workspace OAuth Access Token is missing. Open "API & Workspace Keys" and paste your ya29... token from OAuth 2.0 Playground.'
+      'Google Sheets ID is set, but Google Workspace OAuth Access Token is missing. Open "API & Workspace Keys" and paste your ya29... token from OAuth 2.0 Playground (or a Google Apps Script Web App URL).'
+    );
+  }
+
+  // Support zero-expiry Google Apps Script Web App URL pasted into the Workspace Token field
+  if (token && token.startsWith('https://script.google.com/')) {
+    const res = await fetch(token, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ row }),
+    });
+    if (!res.ok) {
+      throw new Error(`Apps Script Web App returned HTTP ${res.status}. Make sure access is set to "Anyone".`);
+    }
+    return {
+      mode: 'google-sheets',
+      spreadsheetId: config.sheetsSpreadsheetId,
+      updatedRange: 'Apps Script Web App (Sheet1)',
+      row,
+    };
+  }
+
+  if (token && (token.startsWith('AIza') || token.startsWith('AQ.'))) {
+    throw new Error(
+      'Invalid Workspace credential: you pasted a Gemini API key (AIza.../AQ...) instead of a Google OAuth Access Token (starts with ya29...) or an Apps Script Web App URL (https://script.google.com/...).'
     );
   }
 

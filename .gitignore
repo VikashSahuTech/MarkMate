@@ -7,3 +7,5 @@ data/
 *service-account*.json
 *credentials*.json
 client_secret*.json
+
+submission-media/

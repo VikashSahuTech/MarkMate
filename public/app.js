@@ -327,14 +327,25 @@ async function loadCourseWorkForSelected() {
 
 el('btnPushClassroom').addEventListener('click', async () => {
   showError('');
+  const box = el('exportResultBox');
   try {
     const { courses } = await api('/api/classroom/courses');
+    if (!courses.length) {
+      box.classList.remove('hidden');
+      box.classList.add('export-error');
+      box.innerHTML =
+        '<strong>No active Teacher courses found.</strong> Create a class as Teacher in Google Classroom (using a personal @gmail.com) and re-authorize with Classroom scopes.';
+      return;
+    }
     el('classroomCourseSelect').innerHTML = courses
       .map((c) => `<option value="${c.id}">${c.name}</option>`)
       .join('');
     await loadCourseWorkForSelected();
     el('classroomBar').classList.remove('hidden');
   } catch (err) {
+    box.classList.remove('hidden');
+    box.classList.add('export-error');
+    box.innerHTML = `<strong>Classroom Error:</strong> ${err.message}. Include both <code>classroom.courses.readonly</code> and <code>classroom.coursework.students</code> scopes in OAuth Playground.`;
     showError(err.message);
   }
 });
@@ -344,6 +355,7 @@ el('classroomCourseSelect').addEventListener('change', loadCourseWorkForSelected
 el('btnConfirmPushClassroom').addEventListener('click', async () => {
   if (!state.activeSubmission) return;
   showError('');
+  const box = el('exportResultBox');
   try {
     const { classroomResult } = await api(
       `/api/submissions/${state.activeSubmission.id}/push-classroom`,
@@ -356,13 +368,15 @@ el('btnConfirmPushClassroom').addEventListener('click', async () => {
         }),
       }
     );
-    const box = el('exportResultBox');
-    box.classList.remove('hidden');
+    box.classList.remove('hidden', 'export-error');
     box.innerHTML =
       classroomResult.mode === 'google-classroom'
         ? `<strong>Draft Grade Pushed to Google Classroom!</strong> Grade: <code>${classroomResult.draftGrade}</code>`
         : `<strong>Classroom Preview:</strong> ${classroomResult.message}<br><code>${JSON.stringify(classroomResult.payload)}</code>`;
   } catch (err) {
+    box.classList.remove('hidden');
+    box.classList.add('export-error');
+    box.innerHTML = `<strong>Classroom Push Failed:</strong> ${err.message}`;
     showError(err.message);
   }
 });
