@@ -4,12 +4,33 @@ const state = {
   activeSubmission: null,
   selectedFile: null,
   demoVariant: 0,
+  googleOAuthClientId: '',
+  teacherAccessToken: sessionStorage.getItem('markmate_teacher_token') || '',
+  teacherSpreadsheetId: sessionStorage.getItem('markmate_teacher_sheet_id') || '',
 };
+
+const TEACHER_SCOPES = [
+  'https://www.googleapis.com/auth/spreadsheets',
+  'https://www.googleapis.com/auth/classroom.courses.readonly',
+  'https://www.googleapis.com/auth/classroom.coursework.students',
+  'https://www.googleapis.com/auth/classroom.announcements',
+].join(' ');
 
 const el = (id) => document.getElementById(id);
 
+function authHeaders(extra = {}) {
+  const headers = { ...extra };
+  if (state.teacherAccessToken) {
+    headers.Authorization = `Bearer ${state.teacherAccessToken}`;
+  }
+  return headers;
+}
+
 async function api(url, options = {}) {
-  const res = await fetch(url, options);
+  const res = await fetch(url, {
+    ...options,
+    headers: authHeaders(options.headers || {}),
+  });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Request failed');
   return data;
@@ -32,18 +53,66 @@ function showError(msg) {
   banner.classList.remove('hidden');
 }
 
+function updateSignInButton() {
+  const btn = el('btnGoogleSignIn');
+  if (state.teacherAccessToken) {
+    btn.textContent = '✓ Google Teacher Connected';
+    btn.classList.remove('btn-accent');
+    btn.classList.add('btn-primary');
+  } else {
+    btn.textContent = 'Sign in with Google (Teacher)';
+    btn.classList.add('btn-accent');
+    btn.classList.remove('btn-primary');
+  }
+}
+
+/**
+ * Opens standard 1-click Google OAuth popup (Google Identity Services) — zero token copy-pasting!
+ */
+function signInWithGooglePopup() {
+  return new Promise((resolve, reject) => {
+    if (!state.googleOAuthClientId) {
+      el('settingsModal').showModal();
+      reject(
+        new Error(
+          'To enable the 1-Click Google Sign-In popup, add your GOOGLE_OAUTH_CLIENT_ID once in Setup (or Cloud Run env vars).'
+        )
+      );
+      return;
+    }
+    if (!window.google?.accounts?.oauth2) {
+      reject(new Error('Google Sign-In library is still loading. Please try again in 2 seconds.'));
+      return;
+    }
+
+    const tokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: state.googleOAuthClientId,
+      scope: TEACHER_SCOPES,
+      callback: (resp) => {
+        if (resp.error || !resp.access_token) {
+          reject(new Error(resp.error_description || resp.error || 'Google Sign-In cancelled.'));
+          return;
+        }
+        state.teacherAccessToken = resp.access_token;
+        sessionStorage.setItem('markmate_teacher_token', resp.access_token);
+        updateSignInButton();
+        resolve(resp.access_token);
+      },
+    });
+    tokenClient.requestAccessToken({ prompt: 'consent' });
+  });
+}
+
 async function loadHealth() {
   try {
     const h = await api('/api/health');
+    state.googleOAuthClientId = h.googleOAuthClientId || '';
     const gem = el('pillGemini');
     gem.textContent = h.geminiConfigured
-      ? `Gemini: ${h.geminiModel} (${h.geminiKeyMasked})`
-      : 'Gemini: Demo Mode (click API & Workspace Keys)';
+      ? `Gemini 4 Ready (${h.geminiModel})`
+      : 'Demo Mode (configure GEMINI_API_KEY)';
     gem.classList.toggle('ok', h.geminiConfigured);
-
-    const st = el('pillStorage');
-    st.textContent = `Storage: ${h.storageMode}`;
-    st.classList.add('ok');
+    updateSignInButton();
   } catch {
     el('pillGemini').textContent = 'Server offline';
   }
@@ -144,9 +213,7 @@ function renderReview(submission) {
   el('questionsList').innerHTML = data.questions
     .map((q, idx) => {
       const lowConf = q.confidence === 'low';
-      const evidenceHtml = (q.quoted_evidence || [])
-        .map((line) => `“${line}”`)
-        .join('<br>');
+      const evidenceHtml = (q.quoted_evidence || []).map((line) => `“${line}”`).join('<br>');
       const weakHtml = (q.weak_topics || [])
         .map((t) => `<span class="chip chip-warn">${t}</span>`)
         .join('');
@@ -213,11 +280,13 @@ function renderReview(submission) {
   el('btnDownloadCsv').disabled = notApproved;
 }
 
-async function handleGrade({ demo = false }) {
+async function handleGrade({ demo = false, fileOverride = null }) {
   showError('');
   const rubricId = el('rubricSelect').value;
-  if (!demo && !state.selectedFile) {
-    showError('Please upload an answer sheet photo or click "Try Demo Sheet".');
+  const targetFile = fileOverride || state.selectedFile;
+
+  if (!demo && !targetFile) {
+    showError('Upload a handwritten sheet photo or click one of the 1-Click Sample Sheets above.');
     return;
   }
 
@@ -225,7 +294,8 @@ async function handleGrade({ demo = false }) {
   const btn = demo ? el('btnDemoSample') : el('btnGrade');
   const origText = btn.textContent;
   btn.disabled = true;
-  btn.textContent = 'Reading & Scoring...';
+  btn.textContent = 'Gemini 4 Reading & Scoring...';
+  document.querySelectorAll('.btn-sample').forEach((b) => (b.disabled = true));
 
   try {
     const form = new FormData();
@@ -235,7 +305,7 @@ async function handleGrade({ demo = false }) {
       form.append('demo', 'true');
       form.append('demo_variant', String(state.demoVariant++));
     } else {
-      form.append('image', state.selectedFile);
+      form.append('image', targetFile);
     }
 
     const { submission } = await api('/api/grade', { method: 'POST', body: form });
@@ -246,8 +316,30 @@ async function handleGrade({ demo = false }) {
   } finally {
     btn.disabled = false;
     btn.textContent = origText;
+    document.querySelectorAll('.btn-sample').forEach((b) => (b.disabled = false));
   }
 }
+
+// 1-Click Sample Handwritten Sheet buttons (loads real PNG and grades live with Gemini 4)
+document.querySelectorAll('.btn-sample').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const sampleUrl = btn.dataset.sample;
+    showError('');
+    try {
+      const resp = await fetch(sampleUrl);
+      const blob = await resp.blob();
+      const fileName = sampleUrl.split('/').pop() || 'sample.png';
+      const file = new File([blob], fileName, { type: blob.type || 'image/png' });
+      state.selectedFile = file;
+      el('uploadPreviewImg').src = sampleUrl;
+      el('uploadPreviewImg').classList.remove('hidden');
+      el('uploadPlaceholder').classList.add('hidden');
+      await handleGrade({ demo: false, fileOverride: file });
+    } catch (err) {
+      showError(err.message);
+    }
+  });
+});
 
 el('uploadZone').addEventListener('click', () => el('sheetInput').click());
 
@@ -269,6 +361,15 @@ el('gradeForm').addEventListener('submit', (e) => {
 });
 
 el('btnDemoSample').addEventListener('click', () => handleGrade({ demo: true }));
+
+el('btnGoogleSignIn').addEventListener('click', async () => {
+  showError('');
+  try {
+    await signInWithGooglePopup();
+  } catch (err) {
+    showError(err.message);
+  }
+});
 
 el('btnApprove').addEventListener('click', async () => {
   if (!state.activeSubmission) return;
@@ -292,27 +393,46 @@ el('btnApprove').addEventListener('click', async () => {
   }
 });
 
+async function runSheetsExport() {
+  const { submission, exportResult } = await api(
+    `/api/submissions/${state.activeSubmission.id}/export`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ spreadsheetId: state.teacherSpreadsheetId }),
+    }
+  );
+  if (exportResult.spreadsheetId && state.teacherAccessToken) {
+    state.teacherSpreadsheetId = exportResult.spreadsheetId;
+    sessionStorage.setItem('markmate_teacher_sheet_id', exportResult.spreadsheetId);
+  }
+  renderReview(submission);
+  await loadSubmissions();
+  const box = el('exportResultBox');
+  box.classList.remove('hidden', 'export-error');
+  if (exportResult.mode === 'google-sheets') {
+    const openLink = exportResult.spreadsheetUrl
+      ? ` — <a href="${exportResult.spreadsheetUrl}" target="_blank" rel="noopener" style="color:#0e613b;font-weight:800;text-decoration:underline;">Open Google Sheet ↗</a>`
+      : '';
+    box.innerHTML = `<strong>Exported to Google Sheets!</strong> (${exportResult.updatedRange})${openLink}`;
+  } else {
+    box.innerHTML = `<strong>Export Preview:</strong> ${exportResult.message}<br><code>${exportResult.csvRow}</code>`;
+  }
+}
+
 el('btnExportSheets').addEventListener('click', async () => {
   if (!state.activeSubmission) return;
   showError('');
   const box = el('exportResultBox');
   try {
-    const { submission, exportResult } = await api(
-      `/api/submissions/${state.activeSubmission.id}/export`,
-      { method: 'POST' }
-    );
-    renderReview(submission);
-    await loadSubmissions();
-    box.classList.remove('hidden', 'export-error');
-    box.innerHTML =
-      exportResult.mode === 'google-sheets'
-        ? `<strong>Exported to Google Sheets!</strong> Range: <code>${exportResult.updatedRange}</code>`
-        : `<strong>Export Ready (Local Preview):</strong> ${exportResult.message}<br><code>${exportResult.csvRow}</code>`;
+    if (!state.teacherAccessToken && state.googleOAuthClientId) {
+      await signInWithGooglePopup();
+    }
+    await runSheetsExport();
   } catch (err) {
     box.classList.remove('hidden');
     box.classList.add('export-error');
-    box.innerHTML = `<strong>Export Failed:</strong> ${err.message}`;
-    showError(err.message);
+    box.innerHTML = `<strong>Export Notice:</strong> ${err.message}`;
   }
 });
 
@@ -321,7 +441,7 @@ async function loadCourseWorkForSelected() {
   if (!courseId) return;
   const { courseWork } = await api(`/api/classroom/courses/${courseId}/coursework`);
   el('classroomWorkSelect').innerHTML = courseWork
-    .map((cw) => `<option value="${cw.id}">${cw.title} (${cw.maxPoints}m)</option>`)
+    .map((cw) => `<option value="${cw.id}">${cw.title}</option>`)
     .join('');
 }
 
@@ -329,12 +449,15 @@ el('btnPushClassroom').addEventListener('click', async () => {
   showError('');
   const box = el('exportResultBox');
   try {
+    if (!state.teacherAccessToken && state.googleOAuthClientId) {
+      await signInWithGooglePopup();
+    }
     const { courses } = await api('/api/classroom/courses');
     if (!courses.length) {
       box.classList.remove('hidden');
       box.classList.add('export-error');
       box.innerHTML =
-        '<strong>No active Teacher courses found.</strong> Create a class as Teacher in Google Classroom (using a personal @gmail.com) and re-authorize with Classroom scopes.';
+        '<strong>No active Teacher classes found on this Google account.</strong> Create a class at <a href="https://classroom.google.com" target="_blank" rel="noopener">classroom.google.com</a> first.';
       return;
     }
     el('classroomCourseSelect').innerHTML = courses
@@ -345,8 +468,7 @@ el('btnPushClassroom').addEventListener('click', async () => {
   } catch (err) {
     box.classList.remove('hidden');
     box.classList.add('export-error');
-    box.innerHTML = `<strong>Classroom Error:</strong> ${err.message}. Include both <code>classroom.courses.readonly</code> and <code>classroom.coursework.students</code> scopes in OAuth Playground.`;
-    showError(err.message);
+    box.innerHTML = `<strong>Classroom Notice:</strong> ${err.message}`;
   }
 });
 
@@ -356,6 +478,9 @@ el('btnConfirmPushClassroom').addEventListener('click', async () => {
   if (!state.activeSubmission) return;
   showError('');
   const box = el('exportResultBox');
+  const btn = el('btnConfirmPushClassroom');
+  btn.disabled = true;
+  btn.textContent = 'Posting...';
   try {
     const { classroomResult } = await api(
       `/api/submissions/${state.activeSubmission.id}/push-classroom`,
@@ -369,15 +494,24 @@ el('btnConfirmPushClassroom').addEventListener('click', async () => {
       }
     );
     box.classList.remove('hidden', 'export-error');
-    box.innerHTML =
-      classroomResult.mode === 'google-classroom'
-        ? `<strong>Draft Grade Pushed to Google Classroom!</strong> Grade: <code>${classroomResult.draftGrade}</code>`
-        : `<strong>Classroom Preview:</strong> ${classroomResult.message}<br><code>${JSON.stringify(classroomResult.payload)}</code>`;
+    if (classroomResult.mode === 'google-classroom') {
+      const linkHtml = classroomResult.classroomLink
+        ? ` — <a href="${classroomResult.classroomLink}" target="_blank" rel="noopener" style="color:#0e613b;font-weight:800;text-decoration:underline;">Open in Google Classroom ↗</a>`
+        : '';
+      const extraNote = classroomResult.note
+        ? `<br><span class="muted">${classroomResult.note}</span>`
+        : '';
+      box.innerHTML = `<strong>Posted Live to Google Classroom!</strong> Score: <code>${classroomResult.draftGrade} / ${classroomResult.maxPoints}</code>${linkHtml}${extraNote}`;
+    } else {
+      box.innerHTML = `<strong>Classroom Preview:</strong> ${classroomResult.message}<br><code>${JSON.stringify(classroomResult.payload)}</code>`;
+    }
   } catch (err) {
     box.classList.remove('hidden');
     box.classList.add('export-error');
     box.innerHTML = `<strong>Classroom Push Failed:</strong> ${err.message}`;
-    showError(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Post to Classroom';
   }
 });
 
@@ -391,7 +525,8 @@ el('btnDownloadCsv').addEventListener('click', () => {
   const f = sub.teacher_final || sub.ai_draft;
   const pct = Math.round((f.total_score / (f.max_total_score || 1)) * 100);
   const qBreakdown = f.questions.map((q) => `${q.question_id}: ${q.score}/${q.max_score}`).join(' | ');
-  const header = 'Submission ID,Student,Rubric,Total Score,Max Score,Percentage,Weak Topics,Question Breakdown,Approved At';
+  const header =
+    'Submission ID,Student,Rubric,Total Score,Max Score,Percentage,Weak Topics,Question Breakdown,Approved At';
   const row = [
     sub.id,
     f.student_identifier,
@@ -419,7 +554,7 @@ el('btnCopyClassroom').addEventListener('click', async () => {
   await navigator.clipboard.writeText(text);
   el('btnCopyClassroom').textContent = 'Copied!';
   setTimeout(() => {
-    el('btnCopyClassroom').textContent = 'Copy for Classroom';
+    el('btnCopyClassroom').textContent = 'Copy Summary';
   }, 1500);
 });
 
@@ -456,6 +591,7 @@ el('newRubricForm').addEventListener('submit', async (e) => {
 
 el('btnSettings').addEventListener('click', async () => {
   const s = await api('/api/settings');
+  el('cfgOAuthClientId').value = s.googleOAuthClientId || '';
   el('cfgGeminiModel').value = s.geminiModel || 'gemini-4-hydrogen';
   el('cfgSheetId').value = s.sheetsSpreadsheetId || '';
   el('settingsModal').showModal();
@@ -471,14 +607,17 @@ el('settingsForm').addEventListener('submit', async (e) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        googleOAuthClientId: el('cfgOAuthClientId').value,
         geminiApiKey: el('cfgGeminiKey').value,
         geminiModel: el('cfgGeminiModel').value,
         sheetsSpreadsheetId: el('cfgSheetId').value,
         workspaceAccessToken: el('cfgWorkspaceToken').value,
+        classroomAccessToken: el('cfgClassroomToken').value,
       }),
     });
     el('cfgGeminiKey').value = '';
     el('cfgWorkspaceToken').value = '';
+    el('cfgClassroomToken').value = '';
     el('settingsModal').close();
     await loadHealth();
   } catch (err) {

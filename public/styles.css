@@ -225,6 +225,44 @@ body {
   object-fit: contain;
 }
 
+.sample-sheets-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #eef7f2;
+  border: 1px solid #cce3d7;
+  border-radius: 10px;
+}
+
+.sample-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #124d33;
+  margin-bottom: 8px;
+}
+
+.sample-buttons {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.btn-sample {
+  background: #ffffff;
+  color: #0f241c;
+  border: 1px solid #9fc2b2;
+  padding: 6px 10px;
+  font-size: 0.79rem;
+  font-weight: 700;
+  border-radius: 8px;
+}
+
+.btn-sample:hover:not(:disabled) {
+  background: var(--emerald);
+  color: #ffffff;
+  border-color: var(--emerald);
+}
+
 .action-row {
   display: flex;
   gap: 10px;

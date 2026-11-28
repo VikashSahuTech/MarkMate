@@ -14,6 +14,7 @@ describe('MarkMate API end-to-end', () => {
     process.env.DATA_DIR = tempDataDir;
     process.env.GOOGLE_SHEETS_SPREADSHEET_ID = '';
     process.env.GOOGLE_WORKSPACE_ACCESS_TOKEN = '';
+    process.env.GOOGLE_CLASSROOM_ACCESS_TOKEN = '';
     const { createApp } = await import('../src/server.js');
     const app = createApp();
     await new Promise((resolve) => {

@@ -8,10 +8,13 @@ export const config = {
   port: Number(process.env.PORT || 8080),
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-4-hydrogen',
+  googleOAuthClientId: process.env.GOOGLE_OAUTH_CLIENT_ID || '',
   firestoreProjectId: process.env.FIRESTORE_PROJECT_ID || '',
   sheetsSpreadsheetId: process.env.GOOGLE_SHEETS_SPREADSHEET_ID || '',
   sheetsRange: process.env.GOOGLE_SHEETS_RANGE || 'Sheet1!A:I',
   workspaceAccessToken: process.env.GOOGLE_WORKSPACE_ACCESS_TOKEN || '',
+  classroomAccessToken: process.env.GOOGLE_CLASSROOM_ACCESS_TOKEN || '',
+  isCloudRun: Boolean(process.env.K_SERVICE),
   dataDir: process.env.DATA_DIR || './data',
 };
 
@@ -21,14 +24,14 @@ export function isGeminiConfigured() {
   );
 }
 
-function extractSpreadsheetId(input) {
-  const trimmed = input.trim();
+export function extractSpreadsheetId(input) {
+  const trimmed = (input || '').trim();
   const match = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
   return match ? match[1] : trimmed;
 }
 
 /**
- * Updates runtime config and persists non-empty settings to .env for convenience.
+ * Updates runtime config and persists non-empty settings to .env (when running locally).
  */
 export async function updateRuntimeSettings(updates) {
   if (typeof updates.geminiApiKey === 'string' && updates.geminiApiKey.trim()) {
@@ -36,6 +39,9 @@ export async function updateRuntimeSettings(updates) {
   }
   if (typeof updates.geminiModel === 'string' && updates.geminiModel.trim()) {
     config.geminiModel = updates.geminiModel.trim();
+  }
+  if (typeof updates.googleOAuthClientId === 'string') {
+    config.googleOAuthClientId = updates.googleOAuthClientId.trim();
   }
   if (typeof updates.sheetsSpreadsheetId === 'string') {
     config.sheetsSpreadsheetId = extractSpreadsheetId(updates.sheetsSpreadsheetId);
@@ -46,16 +52,23 @@ export async function updateRuntimeSettings(updates) {
   if (typeof updates.workspaceAccessToken === 'string' && updates.workspaceAccessToken.trim()) {
     config.workspaceAccessToken = updates.workspaceAccessToken.trim();
   }
+  if (typeof updates.classroomAccessToken === 'string' && updates.classroomAccessToken.trim()) {
+    config.classroomAccessToken = updates.classroomAccessToken.trim();
+  }
 
-  const envPath = path.resolve(process.cwd(), '.env');
-  const lines = [
-    `PORT=${config.port}`,
-    `GEMINI_API_KEY=${config.geminiApiKey}`,
-    `GEMINI_MODEL=${config.geminiModel}`,
-    `FIRESTORE_PROJECT_ID=${config.firestoreProjectId}`,
-    `GOOGLE_SHEETS_SPREADSHEET_ID=${config.sheetsSpreadsheetId}`,
-    `GOOGLE_SHEETS_RANGE=${config.sheetsRange}`,
-    `GOOGLE_WORKSPACE_ACCESS_TOKEN=${config.workspaceAccessToken}`,
-  ];
-  await fs.writeFile(envPath, `${lines.join('\n')}\n`, 'utf8');
+  if (!config.isCloudRun) {
+    const envPath = path.resolve(process.cwd(), '.env');
+    const lines = [
+      `PORT=${config.port}`,
+      `GEMINI_API_KEY=${config.geminiApiKey}`,
+      `GEMINI_MODEL=${config.geminiModel}`,
+      `GOOGLE_OAUTH_CLIENT_ID=${config.googleOAuthClientId}`,
+      `FIRESTORE_PROJECT_ID=${config.firestoreProjectId}`,
+      `GOOGLE_SHEETS_SPREADSHEET_ID=${config.sheetsSpreadsheetId}`,
+      `GOOGLE_SHEETS_RANGE=${config.sheetsRange}`,
+      `GOOGLE_WORKSPACE_ACCESS_TOKEN=${config.workspaceAccessToken}`,
+      `GOOGLE_CLASSROOM_ACCESS_TOKEN=${config.classroomAccessToken}`,
+    ];
+    await fs.writeFile(envPath, `${lines.join('\n')}\n`, 'utf8');
+  }
 }

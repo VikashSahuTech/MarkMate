@@ -38,6 +38,10 @@ function maskSecret(val) {
   return `...${val.slice(-4)}`;
 }
 
+function getBearerToken(req) {
+  return req.headers.authorization?.replace(/^Bearer\s+/i, '').trim() || '';
+}
+
 export function createApp() {
   const app = express();
   app.use((req, res, next) => {
@@ -57,9 +61,11 @@ export function createApp() {
       geminiConfigured: isGeminiConfigured(),
       geminiKeyMasked: isGeminiConfigured() ? maskSecret(config.geminiApiKey) : '',
       geminiModel: config.geminiModel,
+      googleOAuthClientId: config.googleOAuthClientId,
       storageMode: getStorageMode(),
       sheetsConfigured: Boolean(config.sheetsSpreadsheetId),
       workspaceTokenConfigured: Boolean(config.workspaceAccessToken),
+      classroomTokenConfigured: Boolean(config.classroomAccessToken),
     });
   });
 
@@ -68,9 +74,11 @@ export function createApp() {
       geminiConfigured: isGeminiConfigured(),
       geminiKeyMasked: isGeminiConfigured() ? maskSecret(config.geminiApiKey) : '',
       geminiModel: config.geminiModel,
+      googleOAuthClientId: config.googleOAuthClientId,
       sheetsSpreadsheetId: config.sheetsSpreadsheetId,
       sheetsRange: config.sheetsRange,
       workspaceTokenConfigured: Boolean(config.workspaceAccessToken),
+      classroomTokenConfigured: Boolean(config.classroomAccessToken),
     });
   });
 
@@ -82,8 +90,10 @@ export function createApp() {
         geminiConfigured: isGeminiConfigured(),
         geminiKeyMasked: isGeminiConfigured() ? maskSecret(config.geminiApiKey) : '',
         geminiModel: config.geminiModel,
+        googleOAuthClientId: config.googleOAuthClientId,
         sheetsSpreadsheetId: config.sheetsSpreadsheetId,
         workspaceTokenConfigured: Boolean(config.workspaceAccessToken),
+        classroomTokenConfigured: Boolean(config.classroomAccessToken),
       });
     } catch (err) {
       next(err);
@@ -248,8 +258,10 @@ export function createApp() {
         return res.status(404).json({ error: 'Submission not found.' });
       }
 
+      const bearer = getBearerToken(req);
       const exportResult = await exportSubmissionToSheet(submission, {
-        workspaceToken: req.body?.workspaceToken || '',
+        workspaceToken: bearer || req.body?.workspaceToken || '',
+        spreadsheetId: req.body?.spreadsheetId || '',
       });
       submission.status = 'exported';
       submission.exported_at = new Date().toISOString();
@@ -259,7 +271,7 @@ export function createApp() {
     } catch (err) {
       if (
         err.message?.includes('Teacher approval is required') ||
-        err.message?.includes('Access Token is missing') ||
+        err.message?.includes('Sign in with Google') ||
         err.message?.includes('Invalid Workspace credential')
       ) {
         return res.status(400).json({ error: err.message });
@@ -270,17 +282,20 @@ export function createApp() {
 
   app.get('/api/classroom/courses', async (req, res, next) => {
     try {
-      const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
+      const token = getBearerToken(req);
       const result = await listClassroomCourses(token);
       res.json(result);
     } catch (err) {
+      if (err.message?.includes('Classroom Teacher token not authorized yet')) {
+        return res.status(400).json({ error: err.message });
+      }
       next(err);
     }
   });
 
   app.get('/api/classroom/courses/:courseId/coursework', async (req, res, next) => {
     try {
-      const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
+      const token = getBearerToken(req);
       const result = await listClassroomCourseWork(req.params.courseId, token);
       res.json(result);
     } catch (err) {
@@ -294,21 +309,18 @@ export function createApp() {
       if (!submission) {
         return res.status(404).json({ error: 'Submission not found.' });
       }
+      const bearer = getBearerToken(req);
       const { courseId, courseWorkId, studentSubmissionId, workspaceToken } = req.body || {};
       const classroomResult = await pushGradeToClassroom({
         courseId: courseId || 'demo-course-10a',
-        courseWorkId: courseWorkId || 'demo-cw-1',
+        courseWorkId: courseWorkId || 'auto-create',
         studentSubmissionId,
         submission,
-        overrideToken: workspaceToken || '',
+        overrideToken: bearer || workspaceToken || '',
       });
       res.json({ submission, classroomResult });
     } catch (err) {
-      if (
-        err.message?.includes('Teacher approval is required') ||
-        err.message?.includes('Access Token is missing') ||
-        err.message?.includes('Invalid Workspace credential')
-      ) {
+      if (err.message?.includes('Teacher approval is required')) {
         return res.status(400).json({ error: err.message });
       }
       next(err);

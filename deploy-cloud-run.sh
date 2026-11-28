@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ==============================================================================
+# MarkMate — One-Command Google Cloud Run Deployment Script
+# Run inside Google Cloud Shell (https://shell.cloud.google.com)
+# ==============================================================================
+
+PROJECT_ID=$(gcloud config get-value project)
+REGION="${REGION:-asia-south1}"
+SERVICE_NAME="markmate"
+
+if [[ -z "${GEMINI_API_KEY:-}" ]]; then
+  echo "ERROR: Export your AI Studio key first:"
+  echo "  export GEMINI_API_KEY='your_ai_studio_key'"
+  exit 1
+fi
+
+echo "==> Enabling required Google Cloud & Workspace APIs on project: $PROJECT_ID"
+gcloud services enable \
+  run.googleapis.com \
+  cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com \
+  firestore.googleapis.com \
+  sheets.googleapis.com \
+  classroom.googleapis.com
+
+echo "==> Deploying $SERVICE_NAME to Cloud Run ($REGION)..."
+gcloud run deploy "$SERVICE_NAME" \
+  --source . \
+  --region "$REGION" \
+  --allow-unauthenticated \
+  --port 8080 \
+  --memory 512Mi \
+  --set-env-vars "GEMINI_API_KEY=${GEMINI_API_KEY},GEMINI_MODEL=${GEMINI_MODEL:-gemini-4-hydrogen},GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID:-},GOOGLE_SHEETS_SPREADSHEET_ID=${GOOGLE_SHEETS_SPREADSHEET_ID:-},FIRESTORE_PROJECT_ID=${FIRESTORE_PROJECT_ID:-}"
+
+SERVICE_URL=$(gcloud run services describe "$SERVICE_NAME" --region "$REGION" --format="value(status.url)")
+echo ""
+echo "=============================================================================="
+echo "MarkMate is LIVE at: $SERVICE_URL"
+echo "=============================================================================="
+echo "Next (for 1-Click Teacher Google Sign-In Popup):"
+echo "1. Open GCP Console -> APIs & Services -> Credentials -> Create OAuth client ID (Web application)"
+echo "2. Add Authorized JavaScript origin: $SERVICE_URL"
+echo "3. Update Cloud Run with the Client ID:"
+echo "   gcloud run services update $SERVICE_NAME --region $REGION --update-env-vars GOOGLE_OAUTH_CLIENT_ID=YOUR_CLIENT_ID"
