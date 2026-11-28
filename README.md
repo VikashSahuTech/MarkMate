@@ -1,46 +1,262 @@
+<div align="center">
+
+![MarkMate — Evidence-Quoted Handwritten Exam Grading with Gemini 4](docs/assets/markmate-hero.png)
+
 # MarkMate
 
-**Grade handwritten answer sheets against your own rubric, with the teacher always in control.**
+### **Grade handwritten answer sheets against your own rubric — with verbatim quoted evidence and the teacher always in control.**
 
-Built with **Gemini API (Google AI Studio)**, **Cloud Run**, **Firestore**, **Google Sheets API**, **Google Classroom API**, and an optional **Chrome Side Panel** extension.
+[![Launch Live App](https://img.shields.io/badge/%F0%9F%9A%80_Launch_Live_App-Cloud_Run_(Mumbai)-137a4b?style=for-the-badge)](https://markmate-4948181971.asia-south1.run.app)
+[![Live Google Sheet](https://img.shields.io/badge/%F0%9F%93%8A_Live_Gradebook-Google_Sheets-f0b400?style=for-the-badge&logoColor=08281c)](https://docs.google.com/spreadsheets/d/1nejhGhOh4gwWPC8F8jzvkw7EhC-uHGn6wa35HQF7Al8/edit?usp=sharing)
+[![Health Status](https://img.shields.io/badge/%F0%9F%A9%BA_API_Health-Online_(Gemini_4)-0f3627?style=for-the-badge)](https://markmate-4948181971.asia-south1.run.app/api/health)
+[![Open in Cloud Shell](https://img.shields.io/badge/%E2%98%81%EF%B8%8F_Run_Your_Own-Google_Cloud_Shell-1a73e8?style=for-the-badge)](https://ssh.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/VikashSahuTech/MarkMate)
 
-## Features
-- **Multimodal Handwriting Reading:** Reads English, Hindi, Kannada, and code-mixed answer sheets.
-- **Evidence-Quoted Scoring:** Every mark is justified with exact quoted lines from the student's sheet.
-- **Teacher-in-Control Review:** Edit any score, adjust feedback, and explicitly approve before anything is exported.
-- **Google Workspace Integration:** Export approved grades to **Google Sheets** and push `draftGrade` to **Google Classroom**, or configure your AI Studio key & Workspace OAuth token directly in the **API & Workspace Keys** modal.
-- **Chrome Side Panel Extension (`chrome-extension/`):** Sit MarkMate beside `classroom.google.com` so teachers can review and push grades without switching tabs.
+</div>
 
-## Quick Start (Local)
+---
 
-```bash
-npm install
-cp .env.example .env
-# Add your GEMINI_API_KEY from Google AI Studio in .env (or via the UI "API & Workspace Keys" button)
-npm start
+## ⚡ Test It Live Right Now (Zero Setup, 4 Clicks!)
+
+MarkMate is deployed live on **Google Cloud Run (`asia-south1`)** backed by **Gemini 4 (`gemini-4-hydrogen`)** and **Cloud Firestore**. You can test the entire workflow in under 30 seconds directly in your browser or phone:
+
+| Resource | Live URL | Purpose |
+| :--- | :--- | :--- |
+| **🌐 Primary Live App (Cloud Run)** | **https://markmate-4948181971.asia-south1.run.app** | Full web & mobile camera grading workspace |
+| **🌐 Mirror Cloud Run Endpoint** | **https://markmate-f3qeue2mcq-el.a.run.app** | Alternate regional Cloud Run route |
+| **📊 Shared Live Google Sheet** | **[Open Live Gradebook Sheet ↗](https://docs.google.com/spreadsheets/d/1nejhGhOh4gwWPC8F8jzvkw7EhC-uHGn6wa35HQF7Al8/edit?usp=sharing)** | Live destination for anonymous judge exports |
+| **🩺 Production Health Probe** | **https://markmate-4948181971.asia-south1.run.app/api/health** | Verifies live `gemini-4-hydrogen` + `firestore` state |
+| **📦 GitHub Repository** | **https://github.com/VikashSahuTech/MarkMate** | Full source, tests, Dockerfile & Chrome Side Panel |
+
+### Judge / Teacher 30-Second Walkthrough
+1. **Open [markmate-4948181971.asia-south1.run.app](https://markmate-4948181971.asia-south1.run.app)** on desktop or mobile.
+2. **Grade in 1 Click:** Click **`📄 Hindi + English`** *(or **`📄 English Sheet`**, **`📄 Kannada + English`**, or snap/upload your own handwritten sheet)*. Watch **Gemini 4** transcribe code-mixed handwriting, quote verbatim lines as evidence, and tag weak topics in **~12 seconds**.
+3. **Teacher-in-Control Review:** Zoom the answer sheet image beside the quotes, adjust any mark or feedback inline, and click **`1. Approve Marks`** *(our backend enforces a hard `HTTP 400` lock against exporting unapproved grades)*.
+4. **1-Click Export to Google Workspace:**
+   - **Zero-Login Mode:** Click **`2. Export to Google Sheets`** to append directly to our shared live Google Sheet via Cloud Run's service account!
+   - **Teacher Mode (Your Own Google Drive & Classroom):** Click **`Sign in with Google (Teacher)`** *(tick **Select all** on the consent screen)* — MarkMate **auto-creates a formatted Gradebook Sheet in your own Google Drive** and **auto-creates + posts grades directly into your Google Classroom**!
+
+---
+
+## 🎯 Why MarkMate? (The India-First Classroom Gap)
+
+In Indian schools, formative and summative exams are overwhelmingly **handwritten on ruled paper** — frequently combining English scientific terms with Hindi (Devanagari) or Kannada in the same answer.
+
+* **Digital Classroom Tools Stop at the Paper's Edge:** Google Classroom streamlines typed submissions, leaving pen-and-paper assessments out of digital gradebooks.
+* **Teacher Burnout vs. Bare Scores:** Grading 40–60 multi-page answer sheets every weekend leaves teachers exhausted and students with a raw number instead of actionable concept-level feedback.
+* **Why OCR + Chat Wrappers Fail:** Traditional OCR breaks on code-mixed scripts, chemical equations, and crossed-out student writing — while "autonomous auto-graders" fail school trust requirements because teachers cannot verify *why* a score was given.
+
+**MarkMate solves all three:** single-pass **Gemini 4 multimodal vision**, **verbatim evidence quotes** per question, and a **mandatory human approval gate** before anything reaches Google Sheets or Google Classroom.
+
+---
+
+## 🏗️ System Architecture
+
+### 1. End-to-End Cloud Architecture
+
+```mermaid
+flowchart LR
+    subgraph Clients["Teacher & Judge Clients"]
+        WebUI["📱 Mobile / Web App<br/>(Camera + Split Review UI)"]
+        SidePanel["🧩 Chrome Side Panel (MV3)<br/>(Beside classroom.google.com)"]
+        GIS["🔐 Google Identity Services<br/>(1-Click Teacher OAuth2 Popup)"]
+    end
+
+    subgraph GCP["Google Cloud (asia-south1)"]
+        CloudRun["🚀 Cloud Run Service<br/>(Node.js 22 / Express API)"]
+        Firestore[("🔥 Cloud Firestore<br/>rubrics & submissions<br/>(ai_draft vs teacher_final)")]
+        ADC["🔑 Cloud Run Service Account<br/>(Zero-Login Sheet Export)"]
+    end
+
+    subgraph AI["Google AI Studio"]
+        Gemini4["✨ Gemini 4 API<br/>(gemini-4-hydrogen)<br/>Multimodal Vision + JSON Schema"]
+    end
+
+    subgraph Workspace["Google Workspace APIs"]
+        Sheets["📊 Google Sheets API v4<br/>(Auto-Creates Teacher Sheet<br/>& Appends Approved Rows)"]
+        Classroom["🎓 Google Classroom API v1<br/>(Auto-Creates CourseWork,<br/>Patches draftGrade & Stream)"]
+    end
+
+    WebUI -->|"Multipart Image + Rubric"| CloudRun
+    SidePanel -->|"REST + Bearer Token"| CloudRun
+    GIS -.->|"OAuth2 Access Token"| WebUI
+    CloudRun -->|"Single-Pass Vision + Schema"| Gemini4
+    CloudRun <-->|"Audit Trail & Edit Count"| Firestore
+    CloudRun -->|"Teacher OAuth or ADC"| Sheets
+    ADC -.-> Sheets
+    CloudRun -->|"Teacher OAuth2"| Classroom
 ```
 
-Open `http://localhost:8080`.
+### 2. Human-in-the-Loop Safety & Export Sequence
 
-## Load the Chrome Side Panel (Stretch)
+```mermaid
+sequenceDiagram
+    actor Teacher
+    participant UI as MarkMate Web / Side Panel
+    participant API as Cloud Run Express API
+    participant G4 as Gemini 4 (gemini-4-hydrogen)
+    participant DB as Cloud Firestore
+    participant WS as Google Sheets & Classroom APIs
 
-1. Open `chrome://extensions` in Chrome.
-2. Enable **Developer mode** (top right).
-3. Click **Load unpacked** and select `chrome-extension/`.
-4. Open Google Classroom (`https://classroom.google.com`) and click the **MarkMate Side Panel** toolbar icon.
+    Teacher->>UI: Snap photo or click 1-Click Sample Sheet
+    UI->>API: POST /api/grade (image + rubric_id)
+    API->>G4: generateContent(inlineData + rubric + GRADING_RESPONSE_SCHEMA)
+    G4-->>API: Deterministic JSON (quotes, scores, confidence, weak_topics)
+    API->>DB: Save submission (status = "draft", ai_draft, teacher_final)
+    API-->>UI: Render Split Review Screen + Needs Review flags
 
-## Run Tests
+    Note over UI,API: Hard Guardrail: POST /export while status=="draft" returns HTTP 400!
 
+    Teacher->>UI: Edit scores/feedback & click "1. Approve Marks"
+    UI->>API: PATCH /api/submissions/:id (approve = true)
+    API->>DB: Save teacher_final, teacher_edits_count, status = "approved"
+    API-->>UI: Unlock Workspace Export Buttons
+
+    Teacher->>UI: Click "2. Export to Google Sheets" / "Push to Classroom"
+    UI->>API: POST /export or /push-classroom (Bearer OAuth or Cloud Run ADC)
+    API->>WS: Auto-create Sheet/CourseWork & append approved grade
+    WS-->>UI: Direct "Open Google Sheet ↗" / "Open in Classroom ↗" link
+```
+
+---
+
+## 📸 Built-In Multilingual Sample Sheets & Live Proof
+
+All three handwritten-style test sheets below are bundled right inside the live app (`public/samples/`) for instant 1-click testing against the **Class 10 Science — Life Processes** rubric:
+
+| **Sample 1: Clean English** | **Sample 2: Hindi + English (Code-Mixed)** | **Sample 3: Kannada + English (Partial)** |
+| :---: | :---: | :---: |
+| ![English Sheet](public/samples/sheet1-english.png) | ![Hindi-English Sheet](public/samples/sheet2-hindi-english.png) | ![Kannada-English Sheet](public/samples/sheet3-kannada-english.png) |
+| *Rohan Verma — Full balanced equation & 3 comparison points* | *Priya Nair — Devanagari + English biological terms (~12.1s live)* | *Karthik Gowda — Kannada + English partial answer for override demo* |
+
+### Verified Live Evidence Quoting & Google Sheets Export
+![Live Export to Google Sheets](docs/assets/live-sheets-export.png)
+
+---
+
+## 🧠 Gemini 4 Structured Output Contract
+
+MarkMate eliminates brittle regex/markdown parsing by enforcing [`GRADING_RESPONSE_SCHEMA`](src/schemas.js) (`responseMimeType: "application/json"`, `temperature: 0.1`) on `gemini-4-hydrogen`, then clamping every awarded score strictly to `[0, rubric.max_score]`:
+
+```json
+{
+  "student_identifier": "Priya Nair, Roll No: 07",
+  "detected_languages": ["English", "Hindi"],
+  "questions": [
+    {
+      "question_id": "Q2",
+      "transcribed_answer": "पौधों की पत्तियों में chlorophyll sunlight absorb करता है और CO2 + water से glucose और oxygen बनाता है।",
+      "quoted_evidence": [
+        "chlorophyll sunlight absorb करता है और CO2 + water से glucose और oxygen बनाता है।"
+      ],
+      "score": 3.5,
+      "max_score": 5,
+      "confidence": "high",
+      "feedback": "Clear explanation of chlorophyll, raw materials, and products! Include the balanced chemical equation for full 5/5 marks.",
+      "weak_topics": ["Balanced chemical equation"]
+    }
+  ],
+  "overall_weak_topics": ["Balanced chemical equation", "Respiration end products"],
+  "overall_summary": "Strong conceptual grasp in mixed Hindi-English; focus on complete chemical equations."
+}
+```
+
+---
+
+## 🧩 Chrome Side Panel Extension (Beside Google Classroom)
+
+MarkMate also includes a Manifest V3 **Chrome Side Panel** wrapper in [`chrome-extension/`](chrome-extension/manifest.json) so teachers can grade handwritten sheets right alongside `classroom.google.com` without switching tabs:
+
+1. Open `chrome://extensions` in Chrome and enable **Developer mode**.
+2. Click **Load unpacked** and select the `chrome-extension/` folder.
+3. Open [Google Classroom](https://classroom.google.com) and click the **MarkMate Side Panel** toolbar icon.
+
+---
+
+## 💻 Run Locally in 60 Seconds
+
+### Prerequisites
+- **Node.js 20+**
+- A **Google AI Studio API Key** ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)) — *optional if testing with Instant Preview mode!*
+
+### Setup & Start
+```bash
+git clone https://github.com/VikashSahuTech/MarkMate.git
+cd MarkMate
+npm install
+
+cp .env.example .env
+# Add GEMINI_API_KEY=your_key in .env (gitignored — never committed)
+
+npm start
+```
+Open **`http://localhost:8080`**. *(Locally, MarkMate automatically falls back to `./data/db.json` when `FIRESTORE_PROJECT_ID` is unset.)*
+
+### Run Automated End-to-End Tests
 ```bash
 npm test
 ```
+Verifies `/api/health`, seeded rubrics, grading normalization, **`HTTP 400` rejection of unapproved Sheets & Classroom exports**, teacher score edit tracking (`teacher_edits_count`), and post-approval export payloads.
 
-## Deploy to Google Cloud Run
+---
+
+## ☁️ Deploy Your Own Instance to Google Cloud Run
+
+Deploy from **Google Cloud Shell** in one command using [`deploy-cloud-run.sh`](deploy-cloud-run.sh) (full OAuth & Service Account guide in [`CLOUD_RUN_DEPLOY.md`](CLOUD_RUN_DEPLOY.md)):
 
 ```bash
-gcloud run deploy markmate \
-  --source . \
-  --region asia-south1 \
-  --allow-unauthenticated \
-  --set-env-vars GEMINI_API_KEY=your_key,GEMINI_MODEL=gemini-4-hydrogen,FIRESTORE_PROJECT_ID=your_project_id,GOOGLE_SHEETS_SPREADSHEET_ID=your_sheet_id
+export GEMINI_API_KEY="your_ai_studio_key"
+export FIRESTORE_PROJECT_ID="$(gcloud config get-value project)"
+bash deploy-cloud-run.sh
 ```
+
+---
+
+## 📡 REST API Reference
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | Service health, active Gemini 4 model, storage mode (`firestore` / `local-json`) |
+| `GET` | `/api/rubrics` | List seeded & custom teacher rubrics |
+| `POST` | `/api/rubrics` | Create a new custom teacher rubric |
+| `POST` | `/api/grade` | Multimodal Gemini 4 grading (`multipart/form-data`: `image`, `rubric_id`) |
+| `GET` | `/api/submissions` | List recent submissions & class-wide weak-topic counts |
+| `PATCH` | `/api/submissions/:id` | Save teacher score/feedback edits and set `status = "approved"` |
+| `POST` | `/api/submissions/:id/export` | Append approved grade to Google Sheets (auto-creates Sheet for signed-in teacher) |
+| `GET` | `/api/classroom/courses` | List active Google Classroom courses for the signed-in teacher |
+| `POST` | `/api/submissions/:id/push-classroom` | Auto-create Classroom `CourseWork` assignment, patch `draftGrade`, and post summary |
+
+---
+
+## 📂 Repository Structure
+
+```text
+MarkMate/
+├── public/                     # Mobile-first split-screen Web UI & 1-Click Teacher OAuth
+│   ├── samples/                # 3 built-in multilingual handwritten sample sheets (EN, HI, KN)
+│   ├── index.html
+│   ├── styles.css
+│   └── app.js
+├── src/
+│   ├── config.js               # Env & runtime configuration
+│   ├── schemas.js              # Gemini 4 Structured JSON Schema & default Indian school rubrics
+│   ├── server.js               # Express REST API & approval guardrails
+│   └── services/
+│       ├── geminiGrader.js     # Gemini 4 multimodal vision & score bounding
+│       ├── storage.js          # Cloud Firestore + automatic local JSON fallback
+│       ├── sheetsExporter.js   # Google Sheets API v4 (auto-create Sheet + append row)
+│       └── classroomExporter.js# Google Classroom API v1 (auto-create CourseWork + draftGrade)
+├── chrome-extension/           # Manifest V3 Chrome Side Panel for Google Classroom
+├── tests/
+│   └── api.test.js             # End-to-end automated API & safety-gate tests
+├── docs/assets/                # Architecture & live export proof visuals
+├── Dockerfile                  # Production Cloud Run container image
+├── deploy-cloud-run.sh         # One-command Cloud Run + API enablement script
+└── CLOUD_RUN_DEPLOY.md         # Step-by-step Cloud Run & Google OAuth setup guide
+```
+
+---
+
+## 👤 Author
+
+**Vikash Sahu** — [@VikashSahuTech](https://github.com/VikashSahuTech)
+*Backend Engineer (12+ years experience) — Built for Indian classrooms with Gemini 4 & Google Cloud.*
