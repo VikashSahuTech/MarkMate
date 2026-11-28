@@ -272,7 +272,9 @@ export function createApp() {
       if (
         err.message?.includes('Teacher approval is required') ||
         err.message?.includes('Sign in with Google') ||
-        err.message?.includes('Invalid Workspace credential')
+        err.message?.includes('Invalid Workspace credential') ||
+        err.message?.includes('Select all') ||
+        err.message?.includes('4948181971-compute')
       ) {
         return res.status(400).json({ error: err.message });
       }

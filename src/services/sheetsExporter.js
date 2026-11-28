@@ -127,9 +127,8 @@ export async function exportSubmissionToSheet(
   );
   const sheets = google.sheets({ version: 'v4', auth });
 
-  // If teacher signed in via 1-click popup and has no Sheet yet, auto-create one in their Drive!
-  let createdNewSheet = false;
-  if (teacherToken && !extractSpreadsheetId(spreadsheetId)) {
+  // Helper to create a brand-new formatted Gradebook Sheet in the signed-in teacher's Drive
+  async function createTeacherSheet() {
     const createRes = await sheets.spreadsheets.create({
       requestBody: {
         properties: {
@@ -156,25 +155,65 @@ export async function exportSubmissionToSheet(
         ],
       },
     });
-    targetSheetId = createRes.data.spreadsheetId;
-    createdNewSheet = true;
+    return createRes.data.spreadsheetId;
   }
 
-  const response = await sheets.spreadsheets.values.append({
-    spreadsheetId: targetSheetId,
-    range: config.sheetsRange,
-    valueInputOption: 'USER_ENTERED',
-    requestBody: {
-      values: [row],
-    },
-  });
+  let createdNewSheet = false;
+  try {
+    if (teacherToken && !extractSpreadsheetId(spreadsheetId)) {
+      targetSheetId = await createTeacherSheet();
+      createdNewSheet = true;
+    }
 
-  return {
-    mode: 'google-sheets',
-    createdNewSheet,
-    spreadsheetId: targetSheetId,
-    spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${targetSheetId}/edit`,
-    updatedRange: response.data.updates?.updatedRange || config.sheetsRange,
-    row,
-  };
+    const response = await sheets.spreadsheets.values.append({
+      spreadsheetId: targetSheetId,
+      range: config.sheetsRange,
+      valueInputOption: 'USER_ENTERED',
+      requestBody: {
+        values: [row],
+      },
+    });
+
+    return {
+      mode: 'google-sheets',
+      createdNewSheet,
+      spreadsheetId: targetSheetId,
+      spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${targetSheetId}/edit`,
+      updatedRange: response.data.updates?.updatedRange || config.sheetsRange,
+      row,
+    };
+  } catch (err) {
+    // If teacher had a stale sheet ID from another account, auto-create a fresh Sheet in their Drive!
+    if (teacherToken && !createdNewSheet && (err.code === 403 || err.code === 404)) {
+      try {
+        targetSheetId = await createTeacherSheet();
+        const retryRes = await sheets.spreadsheets.values.append({
+          spreadsheetId: targetSheetId,
+          range: config.sheetsRange,
+          valueInputOption: 'USER_ENTERED',
+          requestBody: { values: [row] },
+        });
+        return {
+          mode: 'google-sheets',
+          createdNewSheet: true,
+          spreadsheetId: targetSheetId,
+          spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${targetSheetId}/edit`,
+          updatedRange: retryRes.data.updates?.updatedRange || config.sheetsRange,
+          row,
+        };
+      } catch (innerErr) {
+        throw new Error(
+          'Google Sheets permission wasn\'t ticked during sign-in. Click "✓ Google Teacher Connected" (top-right) and tick the "Select all" checkbox on Google\'s permission screen.'
+        );
+      }
+    }
+    if (err.code === 403 || /caller does not have permission/i.test(err.message)) {
+      throw new Error(
+        teacherToken
+          ? 'Google Sheets permission wasn\'t ticked during sign-in. Click "✓ Google Teacher Connected" (top-right) and tick the "Select all" checkbox on Google\'s permission screen.'
+          : 'Share your default Google Sheet as Editor with 4948181971-compute@developer.gserviceaccount.com (or click "Sign in with Google" at top-right and tick "Select all").'
+      );
+    }
+    throw err;
+  }
 }
