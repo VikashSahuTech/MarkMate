@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ page.title | default: "MarkMate" }}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/github-markdown-css@5.5.1/github-markdown-dark.css" />
+  <style>
+    body { margin: 0; background: #0d1117; }
+    .markdown-body { box-sizing: border-box; max-width: 980px; margin: 0 auto; padding: 32px 24px; }
+    .markdown-body img { max-width: 100%; }
+    .mermaid { text-align: center; background: transparent; }
+  </style>
+</head>
+<body>
+  <main class="markdown-body">
+    {{ content }}
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs';
+    // Jekyll renders ```mermaid fences as <div class="language-mermaid"><pre><code>…</code></pre></div>
+    document.querySelectorAll('div.language-mermaid, pre > code.language-mermaid').forEach((node) => {
+      const code = node.matches('code') ? node : node.querySelector('code');
+      const holder = node.matches('code') ? node.parentElement : node;
+      const diagram = document.createElement('div');
+      diagram.className = 'mermaid';
+      diagram.textContent = code.textContent;
+      holder.replaceWith(diagram);
+    });
+    mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+    await mermaid.run({ querySelector: '.mermaid' });
+  </script>
+</body>
+</html>

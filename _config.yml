@@ -1,0 +1,19 @@
+title: MarkMate
+markdown: kramdown
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+exclude:
+  - node_modules
+  - src
+  - tests
+  - data
+  - public
+  - chrome-extension
+  - submission-media
+  - Dockerfile
+  - deploy-cloud-run.sh
+  - package.json
+  - package-lock.json

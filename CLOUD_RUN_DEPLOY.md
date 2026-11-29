@@ -4,7 +4,7 @@ When deployed to **Google Cloud Run**, teachers and judges get a true **one-clic
 - **Bring your own Gemini key:** users paste their own free key in Setup (top-right); it stays in their browser. Optionally set `GEMINI_API_KEY` on Cloud Run as a shared fallback.
 - **1-Click Sample Sheets:** Teachers/judges click **`📄 English Sheet`**, **`📄 Hindi + English`**, or **`📄 Kannada + English`** (or snap their own photo) to grade live in one click.
 - **1-Click Teacher Sign-In Popup:** Teachers click **`Sign in with Google (Teacher)`** once — MarkMate **auto-creates a formatted Google Sheet** in their own Google Drive on first export AND **auto-creates the Assignment + posts grades** in their Google Classroom!
-- **Zero-Login Judge Mode (Optional):** If you share a demo Google Sheet with your Cloud Run Service Account (`<PROJECT_NUMBER>-compute@developer.gserviceaccount.com` as Editor) and pass `GOOGLE_SHEETS_SPREADSHEET_ID`, judges don't even have to sign in to append live rows!
+- **Zero-Login Judge Mode (Optional):** If you share a demo Google Sheet with your Cloud Run Service Account (`<PROJECT_NUMBER>-compute@developer.gserviceaccount.com` as Editor) and redeploy with `USE_SHARED_SHEET=<sheet id>`, judges don't even have to sign in to append live rows!
 
 ---
 
@@ -53,7 +53,7 @@ So any teacher can click **`Sign in with Google (Teacher)`** and export to their
 ## Step 3 — Zero-Login Judge Export (Optional Bonus, 30 Seconds)
 
 Want judges to click **`2. Export to Google Sheets`** and see rows land in your live Demo Sheet **without even signing in**?
-1. Open your Google Sheet and copy its ID, then redeploy with `GOOGLE_SHEETS_SPREADSHEET_ID=<that ID>`.
+1. Open your Google Sheet and copy its ID, then redeploy with `USE_SHARED_SHEET=<that ID> bash deploy-cloud-run.sh`.
 2. Click **Share** and give **Editor** access to your Cloud Run default service account:
    `493749126773-compute@developer.gserviceaccount.com`
 
