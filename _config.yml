@@ -6,6 +6,7 @@ defaults:
     values:
       layout: default
 exclude:
+  - KAGGLE_WRITEUP.md
   - node_modules
   - src
   - tests

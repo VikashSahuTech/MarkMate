@@ -1,4 +1,4 @@
-<div align="center">
+<div align="center" markdown="1">
 
 ![MarkMate — Evidence-Quoted Handwritten Exam Grading with Gemini 4](docs/assets/markmate-hero.png)
 
