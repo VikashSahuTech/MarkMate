@@ -21,7 +21,6 @@ You don't need to install `gcloud` on Windows — run this directly in your brow
 3. (Optional) export a shared AI Studio key (kept in Cloud Run env, never in git) and deploy:
    ```bash
    export GEMINI_API_KEY="YOUR_AI_STUDIO_KEY"
-   export GOOGLE_SHEETS_SPREADSHEET_ID="1nejhGhOh4gwWPC8F8jzvkw7EhC-uHGn6wa35HQF7Al8"
    bash deploy-cloud-run.sh
    ```
 4. Cloud Shell prints your live HTTPS URL:
@@ -54,7 +53,7 @@ So any teacher can click **`Sign in with Google (Teacher)`** and export to their
 ## Step 3 — Zero-Login Judge Export (Optional Bonus, 30 Seconds)
 
 Want judges to click **`2. Export to Google Sheets`** and see rows land in your live Demo Sheet **without even signing in**?
-1. Open your Google Sheet (`1nejhGhOh4gwWPC8F8jzvkw7EhC-uHGn6wa35HQF7Al8`).
+1. Open your Google Sheet and copy its ID, then redeploy with `GOOGLE_SHEETS_SPREADSHEET_ID=<that ID>`.
 2. Click **Share** and give **Editor** access to your Cloud Run default service account:
    `493749126773-compute@developer.gserviceaccount.com`
 

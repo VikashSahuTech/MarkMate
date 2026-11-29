@@ -7,7 +7,6 @@
 ### **Grade handwritten answer sheets against your own rubric — with verbatim quoted evidence and the teacher always in control.**
 
 [![Launch Live App](https://img.shields.io/badge/%F0%9F%9A%80_Launch_Live_App-Cloud_Run_(Mumbai)-137a4b?style=for-the-badge)](https://markmate-4948181971.asia-south1.run.app)
-[![Live Google Sheet](https://img.shields.io/badge/%F0%9F%93%8A_Live_Gradebook-Google_Sheets-f0b400?style=for-the-badge&logoColor=08281c)](https://docs.google.com/spreadsheets/d/1nejhGhOh4gwWPC8F8jzvkw7EhC-uHGn6wa35HQF7Al8/edit?usp=sharing)
 [![Health Status](https://img.shields.io/badge/%F0%9F%A9%BA_API_Health-Online_(Gemini_4)-0f3627?style=for-the-badge)](https://markmate-4948181971.asia-south1.run.app/api/health)
 [![Open in Cloud Shell](https://img.shields.io/badge/%E2%98%81%EF%B8%8F_Run_Your_Own-Google_Cloud_Shell-1a73e8?style=for-the-badge)](https://ssh.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/VikashSahuTech/MarkMate)
 
@@ -23,7 +22,7 @@ MarkMate is deployed live on **Google Cloud Run (`asia-south1`)** backed by **Ge
 | :--- | :--- | :--- |
 | **🌐 Primary Live App (Cloud Run)** | **https://markmate-4948181971.asia-south1.run.app** | Full web & mobile camera grading workspace |
 | **🌐 Mirror Cloud Run Endpoint** | **https://markmate-f3qeue2mcq-el.a.run.app** | Alternate regional Cloud Run route |
-| **📊 Shared Live Google Sheet** | **[Open Live Gradebook Sheet ↗](https://docs.google.com/spreadsheets/d/1nejhGhOh4gwWPC8F8jzvkw7EhC-uHGn6wa35HQF7Al8/edit?usp=sharing)** | Live destination for anonymous judge exports |
+| **📊 Your Own Google Sheet** | Sign in with Google, then export | A formatted gradebook is auto-created in the teacher's own Drive |
 | **🩺 Production Health Probe** | **https://markmate-4948181971.asia-south1.run.app/api/health** | Verifies live `gemini-4-hydrogen` + `firestore` state |
 | **📦 GitHub Repository** | **https://github.com/VikashSahuTech/MarkMate** | Full source, tests, Dockerfile & Chrome Side Panel |
 
@@ -32,7 +31,7 @@ MarkMate is deployed live on **Google Cloud Run (`asia-south1`)** backed by **Ge
 2. **Grade in 1 Click:** Click **`📄 Hindi + English`** *(or **`📄 English Sheet`**, **`📄 Kannada + English`**, or snap/upload your own handwritten sheet)*. Watch **Gemini 4** transcribe code-mixed handwriting, quote verbatim lines as evidence, and tag weak topics in **~12 seconds**.
 3. **Teacher-in-Control Review:** Zoom the answer sheet image beside the quotes, adjust any mark or feedback inline, and click **`1. Approve Marks`** *(our backend enforces a hard `HTTP 400` lock against exporting unapproved grades)*.
 4. **1-Click Export to Google Workspace:**
-   - **Zero-Login Mode:** Click **`2. Export to Google Sheets`** to append directly to our shared live Google Sheet via Cloud Run's service account!
+   - **Teacher Sheet:** Sign in with Google, then click **`2. Export to Google Sheets`** — a formatted gradebook is auto-created in your own Google Drive.
    - **Teacher Mode (Your Own Google Drive & Classroom):** Click **`Sign in with Google (Teacher)`** *(tick **Select all** on the consent screen)* — MarkMate **auto-creates a formatted Gradebook Sheet in your own Google Drive** and **auto-creates + posts grades directly into your Google Classroom**!
 
 ---
