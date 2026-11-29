@@ -26,11 +26,21 @@ function authHeaders(extra = {}) {
   return headers;
 }
 
+function getUserGeminiKey() {
+  try {
+    return localStorage.getItem('markmate_gemini_key') || '';
+  } catch {
+    return '';
+  }
+}
+
 async function api(url, options = {}) {
-  const res = await fetch(url, {
-    ...options,
-    headers: authHeaders(options.headers || {}),
-  });
+  const headers = authHeaders(options.headers || {});
+  // Bring-your-own-key: sent only with grading requests, never stored on the server.
+  if (url.startsWith('/api/grade') && getUserGeminiKey()) {
+    headers['X-Gemini-Key'] = getUserGeminiKey();
+  }
+  const res = await fetch(url, { ...options, headers });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Request failed');
   return data;
@@ -103,15 +113,22 @@ function signInWithGooglePopup() {
   });
 }
 
+function updateGeminiPill() {
+  const gem = el('pillGemini');
+  const ready = Boolean(getUserGeminiKey()) || state.serverKey;
+  gem.textContent = ready
+    ? `Gemini 4 Ready (${state.geminiModel || 'gemini-4-hydrogen'})`
+    : 'Add your Gemini key to grade (Setup)';
+  gem.classList.toggle('ok', ready);
+}
+
 async function loadHealth() {
   try {
     const h = await api('/api/health');
     state.googleOAuthClientId = h.googleOAuthClientId || '';
-    const gem = el('pillGemini');
-    gem.textContent = h.geminiConfigured
-      ? `Gemini 4 Ready (${h.geminiModel})`
-      : 'Demo Mode (configure GEMINI_API_KEY)';
-    gem.classList.toggle('ok', h.geminiConfigured);
+    state.geminiModel = h.geminiModel;
+    state.serverKey = h.geminiConfigured;
+    updateGeminiPill();
     updateSignInButton();
   } catch {
     el('pillGemini').textContent = 'Server offline';
@@ -594,6 +611,7 @@ el('btnSettings').addEventListener('click', async () => {
   el('cfgOAuthClientId').value = s.googleOAuthClientId || '';
   el('cfgGeminiModel').value = s.geminiModel || 'gemini-4-hydrogen';
   el('cfgSheetId').value = s.sheetsSpreadsheetId || '';
+  el('cfgGeminiKey').value = getUserGeminiKey();
   el('settingsModal').showModal();
 });
 
@@ -603,19 +621,25 @@ el('settingsForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   showError('');
   try {
+    // Bring-your-own-key: keep the Gemini key in this browser only.
+    try {
+      const k = el('cfgGeminiKey').value.trim();
+      if (k) localStorage.setItem('markmate_gemini_key', k);
+      else localStorage.removeItem('markmate_gemini_key');
+    } catch {
+      /* storage unavailable */
+    }
     await api('/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         googleOAuthClientId: el('cfgOAuthClientId').value,
-        geminiApiKey: el('cfgGeminiKey').value,
         geminiModel: el('cfgGeminiModel').value,
         sheetsSpreadsheetId: el('cfgSheetId').value,
         workspaceAccessToken: el('cfgWorkspaceToken').value,
         classroomAccessToken: el('cfgClassroomToken').value,
       }),
     });
-    el('cfgGeminiKey').value = '';
     el('cfgWorkspaceToken').value = '';
     el('cfgClassroomToken').value = '';
     el('settingsModal').close();

@@ -187,7 +187,7 @@ MarkMate also includes a Manifest V3 **Chrome Side Panel** wrapper in [`chrome-e
 
 ### Prerequisites
 - **Node.js 20+**
-- A **Google AI Studio API Key** ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)) — *optional if testing with Instant Preview mode!*
+- A **Google AI Studio API Key** ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)) — required to grade live; paste it in the app's Setup (bring your own key). *Optional for Instant Preview mode.*
 
 ### Setup & Start
 ```bash

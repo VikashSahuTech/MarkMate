@@ -10,11 +10,8 @@ PROJECT_ID=$(gcloud config get-value project)
 REGION="${REGION:-asia-south1}"
 SERVICE_NAME="markmate"
 
-if [[ -z "${GEMINI_API_KEY:-}" ]]; then
-  echo "ERROR: Export your AI Studio key first:"
-  echo "  export GEMINI_API_KEY='your_ai_studio_key'"
-  exit 1
-fi
+# GEMINI_API_KEY is optional: users bring their own key in the app (Setup).
+GEMINI_API_KEY="${GEMINI_API_KEY:-}"
 
 echo "==> Enabling required Google Cloud & Workspace APIs on project: $PROJECT_ID"
 gcloud services enable \
@@ -32,7 +29,7 @@ gcloud run deploy "$SERVICE_NAME" \
   --allow-unauthenticated \
   --port 8080 \
   --memory 512Mi \
-  --set-env-vars "GEMINI_API_KEY=${GEMINI_API_KEY},GEMINI_MODEL=${GEMINI_MODEL:-gemini-4-hydrogen},GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID:-},GOOGLE_SHEETS_SPREADSHEET_ID=${GOOGLE_SHEETS_SPREADSHEET_ID:-},FIRESTORE_PROJECT_ID=${FIRESTORE_PROJECT_ID:-}"
+  --set-env-vars "GEMINI_API_KEY=${GEMINI_API_KEY},GEMINI_MODEL=${GEMINI_MODEL:-gemini-4-hydrogen},GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID:-},GOOGLE_SHEETS_SPREADSHEET_ID=${GOOGLE_SHEETS_SPREADSHEET_ID-1nejhGhOh4gwWPC8F8jzvkw7EhC-uHGn6wa35HQF7Al8},FIRESTORE_PROJECT_ID=${FIRESTORE_PROJECT_ID:-}"
 
 SERVICE_URL=$(gcloud run services describe "$SERVICE_NAME" --region "$REGION" --format="value(status.url)")
 echo ""

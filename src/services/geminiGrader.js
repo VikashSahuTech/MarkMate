@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { config } from '../config.js';
+import { config, GEMINI_KEY_HELP, isGeminiConfigured } from '../config.js';
 import { GRADING_RESPONSE_SCHEMA } from '../schemas.js';
 
 const SYSTEM_INSTRUCTION = `You are MarkMate, an expert, fair, and supportive Indian school grading assistant.
@@ -38,16 +38,49 @@ Return structured JSON matching the required schema.`;
 /**
  * Grade a handwritten answer sheet image using Gemini Multimodal API.
  */
-export async function gradeAnswerSheet({ imageBuffer, mimeType, rubric, teacherNotes = '' }) {
-  if (!config.geminiApiKey || config.geminiApiKey === 'your_google_ai_studio_api_key_here') {
-    throw new Error(
-      'GEMINI_API_KEY is not configured. Add your Google AI Studio key in .env or use the Demo Sample button.'
-    );
+export async function gradeAnswerSheet({
+  imageBuffer,
+  mimeType,
+  rubric,
+  teacherNotes = '',
+  apiKey = '',
+}) {
+  const key = (apiKey || '').trim() || (isGeminiConfigured() ? config.geminiApiKey : '');
+  if (!key) {
+    throw new GeminiKeyError(`No Gemini API key found. ${GEMINI_KEY_HELP}`);
   }
 
-  const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
+  const ai = new GoogleGenAI({ apiKey: key });
 
-  const response = await ai.models.generateContent({
+  let response;
+  try {
+    response = await requestGrade(ai, { imageBuffer, mimeType, rubric, teacherNotes });
+  } catch (err) {
+    const msg = String(err?.message || '');
+    if (/\b(401|403)\b|API key not valid|API_KEY_INVALID|PERMISSION_DENIED|UNAUTHENTICATED/i.test(msg)) {
+      throw new GeminiKeyError(`Your Gemini API key is invalid or expired. ${GEMINI_KEY_HELP}`);
+    }
+    throw err;
+  }
+
+  const rawText = response.text;
+  if (!rawText) {
+    throw new Error('Gemini returned an empty response.');
+  }
+
+  const parsed = JSON.parse(rawText);
+  return normalizeGradeResult(parsed, rubric);
+}
+
+export class GeminiKeyError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'GeminiKeyError';
+  }
+}
+
+async function requestGrade(ai, { imageBuffer, mimeType, rubric, teacherNotes }) {
+  return ai.models.generateContent({
     model: config.geminiModel,
     contents: [
       {
@@ -70,14 +103,6 @@ export async function gradeAnswerSheet({ imageBuffer, mimeType, rubric, teacherN
       temperature: 0.1,
     },
   });
-
-  const rawText = response.text;
-  if (!rawText) {
-    throw new Error('Gemini returned an empty response.');
-  }
-
-  const parsed = JSON.parse(rawText);
-  return normalizeGradeResult(parsed, rubric);
 }
 
 /**

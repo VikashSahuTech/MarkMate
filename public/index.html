@@ -241,8 +241,9 @@
         <option value="gemini-3.8-flash"></option>
       </datalist>
 
-      <label class="field-label">Gemini API Key (leave blank to keep server key)</label>
-      <input type="password" id="cfgGeminiKey" class="input" placeholder="Server key already active" />
+      <label class="field-label">Gemini API Key (Bring your own key)</label>
+      <input type="password" id="cfgGeminiKey" class="input" placeholder="Paste your own key from aistudio.google.com/apikey" />
+      <p class="muted" style="margin:4px 0 0;font-size:0.78rem;">Stored only in this browser and sent only when grading. Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.</p>
 
       <label class="field-label">Default Shared Google Sheet ID or URL (optional)</label>
       <input type="text" id="cfgSheetId" class="input" placeholder="Auto-created per teacher when signed in" />

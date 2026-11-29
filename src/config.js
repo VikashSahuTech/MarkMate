@@ -4,13 +4,25 @@ import path from 'node:path';
 
 dotenv.config();
 
+// Default shared gradebook. Override with GOOGLE_SHEETS_SPREADSHEET_ID (set it to empty to disable).
+export const DEFAULT_SPREADSHEET_ID = '1nejhGhOh4gwWPC8F8jzvkw7EhC-uHGn6wa35HQF7Al8';
+
+export const DEFAULT_OAUTH_CLIENT_ID =
+  '4948181971-r30koldrvhcmpc5suing6jsa8910tb7a.apps.googleusercontent.com';
+
+export const GEMINI_KEY_HELP =
+  'Bring your own Gemini API key: open Setup (top-right), paste your free key from https://aistudio.google.com/apikey, and try again.';
+
 export const config = {
   port: Number(process.env.PORT || 8080),
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-4-hydrogen',
-  googleOAuthClientId: process.env.GOOGLE_OAUTH_CLIENT_ID || '',
+  googleOAuthClientId: process.env.GOOGLE_OAUTH_CLIENT_ID || DEFAULT_OAUTH_CLIENT_ID,
   firestoreProjectId: process.env.FIRESTORE_PROJECT_ID || '',
-  sheetsSpreadsheetId: process.env.GOOGLE_SHEETS_SPREADSHEET_ID || '',
+  sheetsSpreadsheetId: process.env.GOOGLE_SHEETS_SPREADSHEET_ID === undefined ||
+  (process.env.GOOGLE_SHEETS_SPREADSHEET_ID === '' && process.env.K_SERVICE)
+    ? DEFAULT_SPREADSHEET_ID
+    : process.env.GOOGLE_SHEETS_SPREADSHEET_ID,
   sheetsRange: process.env.GOOGLE_SHEETS_RANGE || 'Sheet1!A:I',
   workspaceAccessToken: process.env.GOOGLE_WORKSPACE_ACCESS_TOKEN || '',
   classroomAccessToken: process.env.GOOGLE_CLASSROOM_ACCESS_TOKEN || '',

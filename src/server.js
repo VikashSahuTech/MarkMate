@@ -10,6 +10,7 @@ import {
   pushGradeToClassroom,
 } from './services/classroomExporter.js';
 import {
+  GeminiKeyError,
   generateDemoGrade,
   gradeAnswerSheet,
   normalizeGradeResult,
@@ -47,7 +48,7 @@ export function createApp() {
   app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Gemini-Key');
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
   });
@@ -164,6 +165,7 @@ export function createApp() {
           mimeType: req.file.mimetype,
           rubric,
           teacherNotes,
+          apiKey: String(req.headers['x-gemini-key'] || ''),
         });
       }
 
@@ -184,6 +186,9 @@ export function createApp() {
       await saveSubmission(submission);
       res.status(201).json({ submission });
     } catch (err) {
+      if (err instanceof GeminiKeyError) {
+        return res.status(400).json({ error: err.message, code: 'GEMINI_KEY_REQUIRED' });
+      }
       next(err);
     }
   });
