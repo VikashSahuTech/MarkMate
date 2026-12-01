@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://markmate-4948181971.asia-south1.run.app/sitemap.xml

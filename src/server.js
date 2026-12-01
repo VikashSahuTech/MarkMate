@@ -53,7 +53,7 @@ export function createApp() {
     next();
   });
   app.use(express.json({ limit: '15mb' }));
-  app.use(express.static(PUBLIC_DIR));
+  app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -334,6 +334,13 @@ export function createApp() {
     }
   });
 
+  app.use((req, res) => {
+    if (req.path.startsWith('/api/')) {
+      return res.status(404).json({ error: 'Not found' });
+    }
+    res.status(404).sendFile(path.join(PUBLIC_DIR, '404.html'));
+  });
+
   app.use((err, _req, res, _next) => {
     console.error('[MarkMate Error]', err);
     res.status(500).json({ error: err.message || 'Internal server error' });
@@ -348,6 +355,6 @@ const isMainModule =
 if (isMainModule) {
   const app = createApp();
   app.listen(config.port, () => {
-    console.log(`MarkMate running at http://localhost:${config.port}`);
+    process.stdout.write(`MarkMate running at http://localhost:${config.port}\n`);
   });
 }

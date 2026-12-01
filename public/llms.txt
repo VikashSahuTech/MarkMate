@@ -1,0 +1,8 @@
+# MarkMate
+
+> MarkMate grades handwritten answer sheets (English, Hindi, Kannada and code-mixed) against a teacher's own rubric using Gemini 4. It quotes the exact handwriting behind every mark, and nothing is exported to Google Sheets or Google Classroom until the teacher approves it.
+
+- [Live app](https://markmate-4948181971.asia-south1.run.app/)
+- [Source code](https://github.com/VikashSahuTech/MarkMate)
+- [Privacy](https://markmate-4948181971.asia-south1.run.app/privacy)
+- [Terms](https://markmate-4948181971.asia-south1.run.app/terms)

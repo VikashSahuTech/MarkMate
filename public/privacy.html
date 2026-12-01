@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><link rel="icon" href="/favicon.png" /><title>Privacy — MarkMate</title><style>body{margin:0;background:#08281c;color:#e8f3ec;font:16px/1.6 system-ui,sans-serif}main{max-width:760px;margin:0 auto;padding:32px 20px}a{color:#7be0ae}h1{margin-top:0}</style></head><body><main>
+<h1>Privacy</h1>
+<p>MarkMate is a hackathon project that helps teachers grade handwritten answer sheets. This page explains what happens to your data.</p>
+<h2>What is sent where</h2>
+<ul>
+<li><strong>Answer-sheet images and rubrics</strong> are sent to the Google Gemini API only to produce a grading draft. Do not upload sheets you are not allowed to process.</li>
+<li><strong>Gemini API key:</strong> a key you paste in Setup is stored only in your own browser and sent only with a grading request. It is not saved on the server.</li>
+<li><strong>Google sign-in:</strong> if you sign in, an access token is kept in your browser session and used to create or write to a Google Sheet in your own Drive and, if you choose, to post to Google Classroom. MarkMate does not read your other files.</li>
+<li><strong>Stored data:</strong> rubrics, grading drafts, teacher edits and approved results are stored in the app's database (Cloud Firestore, or a local file when run locally).</li>
+</ul>
+<h2>Teacher control</h2>
+<p>Nothing is exported to Google Sheets or Classroom until a teacher reviews and approves it.</p>
+<h2>Contact</h2>
+<p>Questions or deletion requests: open an issue at <a href="https://github.com/VikashSahuTech/MarkMate">github.com/VikashSahuTech/MarkMate</a>.</p>
+<p><a href="/">&larr; Back to MarkMate</a></p>
+</main></body></html>
