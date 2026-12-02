@@ -4,6 +4,15 @@ let demoCounter = 0;
 
 const el = (id) => document.getElementById(id);
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 async function api(path, opts = {}) {
   const res = await fetch(`${API_BASE}${path}`, opts);
   const data = await res.json();
@@ -28,10 +37,10 @@ async function init() {
     api('/api/classroom/courses'),
   ]);
   el('spRubric').innerHTML = rubrics
-    .map((r) => `<option value="${r.id}">${r.title}</option>`)
+    .map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.title)}</option>`)
     .join('');
   el('spCourse').innerHTML = courses
-    .map((c) => `<option value="${c.id}">${c.name}</option>`)
+    .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`)
     .join('');
   await loadWork();
 }
@@ -41,7 +50,7 @@ async function loadWork() {
   if (!courseId) return;
   const { courseWork } = await api(`/api/classroom/courses/${courseId}/coursework`);
   el('spWork').innerHTML = courseWork
-    .map((cw) => `<option value="${cw.id}">${cw.title}</option>`)
+    .map((cw) => `<option value="${escapeHtml(cw.id)}">${escapeHtml(cw.title)}</option>`)
     .join('');
 }
 
@@ -54,7 +63,7 @@ function showSubmission(sub) {
   el('spEvidence').innerHTML = res.questions
     .map(
       (q) =>
-        `<div class="quote"><strong>${q.question_id} (${q.score}/${q.max_score}):</strong> ${(q.quoted_evidence || [])[0] || q.transcribed_answer}</div>`
+        `<div class="quote"><strong>${escapeHtml(q.question_id)} (${escapeHtml(q.score)}/${escapeHtml(q.max_score)}):</strong> ${escapeHtml((q.quoted_evidence || [])[0] || q.transcribed_answer)}</div>`
     )
     .join('');
   el('spStatus').textContent = '';

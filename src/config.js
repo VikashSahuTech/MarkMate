@@ -20,7 +20,9 @@ export const config = {
   sheetsRange: process.env.GOOGLE_SHEETS_RANGE || 'Sheet1!A:I',
   workspaceAccessToken: process.env.GOOGLE_WORKSPACE_ACCESS_TOKEN || '',
   classroomAccessToken: process.env.GOOGLE_CLASSROOM_ACCESS_TOKEN || '',
+  adminSetupToken: process.env.ADMIN_SETUP_TOKEN || '',
   isCloudRun: Boolean(process.env.K_SERVICE),
+  isHostedEnv: Boolean(process.env.K_SERVICE || process.env.RENDER || process.env.NODE_ENV === 'production'),
   dataDir: process.env.DATA_DIR || './data',
 };
 

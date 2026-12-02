@@ -248,16 +248,18 @@
     </form>
   </dialog>
 
-  <!-- Admin / Cloud Run Configuration Modal (only needed by app deployer) -->
+  <!-- Admin / Cloud Run Configuration Modal -->
   <dialog id="settingsModal" class="modal">
-    <form id="settingsForm" class="modal-body">
+    <form id="settingsForm" class="modal-body" autocomplete="off">
       <h3>Admin &amp; Cloud Setup</h3>
       <p class="muted">On Cloud Run, set <code>GEMINI_API_KEY</code> and <code>GOOGLE_OAUTH_CLIENT_ID</code> as environment variables so teachers sign in with one click — zero token copy-pasting.</p>
+      <p class="muted" id="geminiKeyStatusText">Checking Gemini key status...</p>
+      <p class="muted hidden" id="serverConfigNote" style="font-size:0.78rem;">Server-level fields below are set through environment variables on this deployment and are read-only here.</p>
 
-      <label class="field-label">Google OAuth Web Client ID (enables 1-Click Teacher Sign-In Popup)</label>
+      <label class="field-label" for="cfgOAuthClientId">Google OAuth Web Client ID (enables 1-Click Teacher Sign-In Popup)</label>
       <input type="text" id="cfgOAuthClientId" class="input" placeholder="123456789-abc.apps.googleusercontent.com" />
 
-      <label class="field-label">Gemini Model</label>
+      <label class="field-label" for="cfgGeminiModel">Gemini Model</label>
       <input type="text" id="cfgGeminiModel" list="geminiModelsList" class="input" value="gemini-4-hydrogen" />
       <datalist id="geminiModelsList">
         <option value="gemini-4-hydrogen"></option>
@@ -266,23 +268,24 @@
         <option value="gemini-3.8-flash"></option>
       </datalist>
 
-      <label class="field-label">Gemini API Key (Bring your own key)</label>
-      <input type="password" id="cfgGeminiKey" class="input" placeholder="Paste your own key from aistudio.google.com/apikey" />
-      <p class="muted" style="margin:4px 0 0;font-size:0.78rem;">Stored only in this browser and sent only when grading. Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.</p>
+      <label class="field-label" for="cfgGeminiKey">Gemini API Key (Bring your own key)</label>
+      <input type="password" id="cfgGeminiKey" class="input" autocomplete="new-password" spellcheck="false" placeholder="Paste your own key from aistudio.google.com/apikey" />
+      <p class="muted" style="margin:4px 0 0;font-size:0.78rem;">Kept only in this browser tab (cleared when you close it), never saved on the server, and sent only when grading. Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.</p>
 
-      <label class="field-label">Default Shared Google Sheet ID or URL (optional)</label>
+      <label class="field-label" for="cfgSheetId">Default Shared Google Sheet ID or URL (optional)</label>
       <input type="text" id="cfgSheetId" class="input" placeholder="Auto-magic: your signed-in Google Sheet is picked for you" />
 
-      <details style="margin-top:12px;">
+      <details id="advancedTokens" style="margin-top:12px;">
         <summary style="cursor:pointer;font-size:0.82rem;font-weight:700;color:#203d31;">Advanced: Manual Dev Tokens (optional fallback)</summary>
         <label class="field-label">Sheets Token / Apps Script URL</label>
-        <input type="password" id="cfgWorkspaceToken" class="input" placeholder="Optional fallback token" />
+        <input type="password" id="cfgWorkspaceToken" class="input" autocomplete="new-password" placeholder="Optional fallback token" />
         <label class="field-label">Classroom Token</label>
-        <input type="password" id="cfgClassroomToken" class="input" placeholder="Optional fallback token" />
+        <input type="password" id="cfgClassroomToken" class="input" autocomplete="new-password" placeholder="Optional fallback token" />
       </details>
 
       <div class="action-row">
         <button type="submit" class="btn btn-primary">Save Setup</button>
+        <button type="button" class="btn btn-ghost hidden" id="btnClearSessionKey">Remove My Key</button>
         <button type="button" class="btn btn-ghost" id="btnCloseSettings">Cancel</button>
       </div>
     </form>

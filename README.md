@@ -233,6 +233,7 @@ bash deploy-cloud-run.sh
 | `GET` | `/api/submissions` | List recent submissions & class-wide weak-topic counts |
 | `PATCH` | `/api/submissions/:id` | Save teacher score/feedback edits and set `status = "approved"` |
 | `POST` | `/api/submissions/:id/export` | Append approved grade to Google Sheets (auto-creates Sheet for signed-in teacher) |
+| `GET` | `/api/submissions/:id/csv` | Download RFC 4180 CSV summary for an approved submission |
 | `GET` | `/api/classroom/courses` | List active Google Classroom courses for the signed-in teacher |
 | `POST` | `/api/submissions/:id/push-classroom` | Auto-create Classroom `CourseWork` assignment, patch `draftGrade`, and post summary |
 
@@ -250,17 +251,33 @@ MarkMate/
 ├── src/
 │   ├── config.js               # Env & runtime configuration
 │   ├── schemas.js              # Gemini 4 Structured JSON Schema & default Indian school rubrics
-│   ├── server.js               # Express REST API & approval guardrails
+│   ├── errors.js               # Typed AppError hierarchy for uniform HTTP error mapping
+│   ├── app.js                  # Dependency-injected Express composition root & security middleware
+│   ├── server.js               # Thin HTTP server entrypoint
+│   ├── domain/
+│   │   └── grading.js          # Pure grading rules: score clamping, edit diffing, approval gate, CSV formatting
+│   ├── repositories/
+│   │   ├── store.js            # Repository factory (Cloud Firestore vs LocalJsonStore)
+│   │   ├── firestoreStore.js   # Cloud Firestore persistence repository
+│   │   └── localJsonStore.js   # Write-queued atomic JSON persistence repository
+│   ├── http/
+│   │   └── utils.js            # Shared asyncHandler, bearer parsing, secret masking
+│   ├── routes/
+│   │   ├── settings.js         # /api/health & /api/settings routes
+│   │   ├── rubrics.js          # /api/rubrics routes
+│   │   ├── submissions.js      # /api/grade, /api/submissions/*, CSV & export routes
+│   │   └── classroom.js        # /api/classroom/* routes
 │   └── services/
-│       ├── geminiGrader.js     # Gemini 4 multimodal vision & score bounding
-│       ├── storage.js          # Cloud Firestore + automatic local JSON fallback
-│       ├── sheetsExporter.js   # Google Sheets API v4 (auto-create Sheet + append row)
+│       ├── googleAuth.js       # Shared Google OAuth2 / ADC client builder
+│       ├── geminiGrader.js     # Gemini 4 multimodal vision with automatic model fallback
+│       ├── sheetsExporter.js   # Google Sheets API v4 & Apps Script export strategies
 │       └── classroomExporter.js# Google Classroom API v1 (auto-create CourseWork + draftGrade)
 ├── chrome-extension/           # Manifest V3 Chrome Side Panel for Google Classroom
 ├── tests/
-│   └── api.test.js             # End-to-end automated API & safety-gate tests
+│   ├── api.test.js             # End-to-end HTTP API & approval-gate integration tests
+│   └── architecture.test.js    # Unit tests for domain rules, write queue, model fallback & Sheets DI
 ├── docs/assets/                # Architecture & live export proof visuals
-├── Dockerfile                  # Production Cloud Run container image
+├── Dockerfile                  # Production Cloud Run / Render container image
 ├── deploy-cloud-run.sh         # One-command Cloud Run + API enablement script
 └── CLOUD_RUN_DEPLOY.md         # Step-by-step Cloud Run & Google OAuth setup guide
 ```

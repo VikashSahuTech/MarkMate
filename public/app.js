@@ -1,3 +1,33 @@
+// Scrub any legacy key stored in localStorage from earlier builds
+try {
+  localStorage.removeItem('markmate_gemini_key');
+} catch {
+  /* storage unavailable */
+}
+
+// Bring-your-own Gemini key: kept for this browser tab only (sessionStorage), never in
+// localStorage, never saved on the server, and only sent with /api/grade requests.
+const GEMINI_KEY_STORAGE = 'markmate_gemini_key_session';
+
+function readSessionKey() {
+  try {
+    return sessionStorage.getItem(GEMINI_KEY_STORAGE) || '';
+  } catch {
+    return '';
+  }
+}
+
+function writeSessionKey(value) {
+  try {
+    if (value) sessionStorage.setItem(GEMINI_KEY_STORAGE, value);
+    else sessionStorage.removeItem(GEMINI_KEY_STORAGE);
+  } catch {
+    /* storage unavailable: key lasts until reload via the in-memory copy */
+  }
+}
+
+let sessionGeminiKey = readSessionKey();
+
 const state = {
   rubrics: [],
   submissions: [],
@@ -5,6 +35,8 @@ const state = {
   selectedFile: null,
   demoVariant: 0,
   googleOAuthClientId: '',
+  serverSettingsEditable: false,
+  geminiKeyMasked: '',
   teacherAccessToken: sessionStorage.getItem('markmate_teacher_token') || '',
   teacherSpreadsheetId: sessionStorage.getItem('markmate_teacher_sheet_id') || '',
 };
@@ -18,6 +50,15 @@ const TEACHER_SCOPES = [
 
 const el = (id) => document.getElementById(id);
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function authHeaders(extra = {}) {
   const headers = { ...extra };
   if (state.teacherAccessToken) {
@@ -26,19 +67,10 @@ function authHeaders(extra = {}) {
   return headers;
 }
 
-function getUserGeminiKey() {
-  try {
-    return localStorage.getItem('markmate_gemini_key') || '';
-  } catch {
-    return '';
-  }
-}
-
 async function api(url, options = {}) {
   const headers = authHeaders(options.headers || {});
-  // Bring-your-own-key: sent only with grading requests, never stored on the server.
-  if (url.startsWith('/api/grade') && getUserGeminiKey()) {
-    headers['X-Gemini-Key'] = getUserGeminiKey();
+  if (url.startsWith('/api/grade') && sessionGeminiKey) {
+    headers['X-Gemini-Key'] = sessionGeminiKey;
   }
   const res = await fetch(url, { ...options, headers });
   const data = await res.json();
@@ -115,7 +147,7 @@ function signInWithGooglePopup() {
 
 function updateGeminiPill() {
   const gem = el('pillGemini');
-  const ready = Boolean(getUserGeminiKey()) || state.serverKey;
+  const ready = Boolean(sessionGeminiKey) || state.serverKey;
   gem.textContent = ready
     ? `Gemini 4 Ready (${state.geminiModel || 'gemini-4-hydrogen'})`
     : 'Add your Gemini key to grade (Setup)';
@@ -128,6 +160,8 @@ async function loadHealth() {
     state.googleOAuthClientId = h.googleOAuthClientId || '';
     state.geminiModel = h.geminiModel;
     state.serverKey = h.geminiConfigured;
+    state.geminiKeyMasked = h.geminiKeyMasked || '';
+    state.serverSettingsEditable = Boolean(h.serverSettingsEditable);
     updateGeminiPill();
     updateSignInButton();
   } catch {
@@ -141,7 +175,7 @@ function renderRubricPreview() {
   el('rubricPreview').innerHTML = rubric.questions
     .map(
       (q) =>
-        `<div><strong>${q.question_id} (${q.max_score}m):</strong> ${q.prompt}<br><span class="muted">${q.criteria}</span></div>`
+        `<div><strong>${escapeHtml(q.question_id)} (${escapeHtml(q.max_score)}m):</strong> ${escapeHtml(q.prompt)}<br><span class="muted">${escapeHtml(q.criteria)}</span></div>`
     )
     .join('<hr style="border:none;border-top:1px solid #d8e5df;margin:6px 0;">');
 }
@@ -150,7 +184,7 @@ async function loadRubrics() {
   const { rubrics } = await api('/api/rubrics');
   state.rubrics = rubrics;
   el('rubricSelect').innerHTML = rubrics
-    .map((r) => `<option value="${r.id}">${r.title}</option>`)
+    .map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.title)}</option>`)
     .join('');
   renderRubricPreview();
 }
@@ -172,7 +206,7 @@ async function loadSubmissions() {
       ? '<span class="muted">Weak topic trends across the class will appear here.</span>'
       : [...topicCounts.entries()]
           .sort((a, b) => b[1] - a[1])
-          .map(([t, c]) => `<span class="chip chip-warn">${t} (${c})</span>`)
+          .map(([t, c]) => `<span class="chip chip-warn">${escapeHtml(t)} (${c})</span>`)
           .join('');
 
   el('historyBody').innerHTML = submissions
@@ -181,22 +215,24 @@ async function loadSubmissions() {
       const topics = (res.overall_weak_topics || []).join(', ') || 'None';
       return `
         <tr>
-          <td><strong>${res.student_identifier}</strong></td>
-          <td>${s.rubric_title}</td>
-          <td><strong>${res.total_score} / ${res.max_total_score}</strong></td>
-          <td>${topics}</td>
-          <td><span class="chip">${s.status.toUpperCase()}</span></td>
-          <td><button class="btn btn-ghost btn-sm" onclick="openSubmission('${s.id}')">Review</button></td>
+          <td><strong>${escapeHtml(res.student_identifier)}</strong></td>
+          <td>${escapeHtml(s.rubric_title)}</td>
+          <td><strong>${escapeHtml(res.total_score)} / ${escapeHtml(res.max_total_score)}</strong></td>
+          <td>${escapeHtml(topics)}</td>
+          <td><span class="chip">${escapeHtml(s.status.toUpperCase())}</span></td>
+          <td><button type="button" class="btn btn-ghost btn-sm" data-open-sub="${escapeHtml(s.id)}">Review</button></td>
         </tr>
       `;
     })
     .join('');
 }
 
-window.openSubmission = (id) => {
-  const sub = state.submissions.find((s) => s.id === id);
+el('historyBody').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-open-sub]');
+  if (!btn) return;
+  const sub = state.submissions.find((s) => s.id === btn.dataset.openSub);
   if (sub) renderReview(sub);
-};
+});
 
 function renderReview(submission) {
   state.activeSubmission = structuredClone(submission);
@@ -224,21 +260,23 @@ function renderReview(submission) {
   el('studentNameInput').value = data.student_identifier;
   el('totalScoreBadge').textContent = `${data.total_score} / ${data.max_total_score}`;
   el('languageChips').innerHTML = (data.detected_languages || [])
-    .map((l) => `<span class="chip">${l}</span>`)
+    .map((l) => `<span class="chip">${escapeHtml(l)}</span>`)
     .join('');
 
   el('questionsList').innerHTML = data.questions
     .map((q, idx) => {
       const lowConf = q.confidence === 'low';
-      const evidenceHtml = (q.quoted_evidence || []).map((line) => `“${line}”`).join('<br>');
+      const evidenceHtml = (q.quoted_evidence || [])
+        .map((line) => `“${escapeHtml(line)}”`)
+        .join('<br>');
       const weakHtml = (q.weak_topics || [])
-        .map((t) => `<span class="chip chip-warn">${t}</span>`)
+        .map((t) => `<span class="chip chip-warn">${escapeHtml(t)}</span>`)
         .join('');
 
       return `
         <div class="q-card ${lowConf ? 'low-confidence' : ''}">
           <div class="q-top">
-            <span class="q-title">${q.question_id} ${
+            <span class="q-title">${escapeHtml(q.question_id)} ${
               lowConf ? '<span class="chip chip-warn">Needs Review</span>' : ''
             }</span>
             <div class="q-score-edit">
@@ -246,19 +284,19 @@ function renderReview(submission) {
                 type="number"
                 step="0.5"
                 min="0"
-                max="${q.max_score}"
-                value="${q.score}"
+                max="${escapeHtml(q.max_score)}"
+                value="${escapeHtml(q.score)}"
                 data-qidx="${idx}"
                 class="q-score-input"
               />
-              <span>/ ${q.max_score}</span>
+              <span>/ ${escapeHtml(q.max_score)}</span>
             </div>
           </div>
-          <div class="transcription"><strong>Transcribed:</strong> ${q.transcribed_answer}</div>
+          <div class="transcription"><strong>Transcribed:</strong> ${escapeHtml(q.transcribed_answer)}</div>
           <div class="evidence-box"><strong>Quoted Evidence:</strong><br>${evidenceHtml || 'No direct quote'}</div>
           <div class="chips-row">${weakHtml}</div>
           <label class="field-label">Teacher-Editable Feedback</label>
-          <textarea class="input textarea q-feedback-input" data-qidx="${idx}" rows="2">${q.feedback}</textarea>
+          <textarea class="input textarea q-feedback-input" data-qidx="${idx}" rows="2">${escapeHtml(q.feedback)}</textarea>
         </div>
       `;
     })
@@ -288,7 +326,9 @@ function renderReview(submission) {
   el('weakTopicsChips').innerHTML =
     (data.overall_weak_topics || []).length === 0
       ? '<span class="chip">No weak topics flagged</span>'
-      : data.overall_weak_topics.map((t) => `<span class="chip chip-warn">${t}</span>`).join('');
+      : data.overall_weak_topics
+          .map((t) => `<span class="chip chip-warn">${escapeHtml(t)}</span>`)
+          .join('');
 
   el('overallSummaryInput').value = data.overall_summary || '';
   const notApproved = submission.status === 'draft';
@@ -429,11 +469,11 @@ async function runSheetsExport() {
   box.classList.remove('hidden', 'export-error');
   if (exportResult.mode === 'google-sheets') {
     const openLink = exportResult.spreadsheetUrl
-      ? ` — <a href="${exportResult.spreadsheetUrl}" target="_blank" rel="noopener" style="color:#0e613b;font-weight:800;text-decoration:underline;">Open Google Sheet ↗</a>`
+      ? ` — <a href="${escapeHtml(exportResult.spreadsheetUrl)}" target="_blank" rel="noopener" style="color:#0e613b;font-weight:800;text-decoration:underline;">Open Google Sheet ↗</a>`
       : '';
-    box.innerHTML = `<strong>Exported to Google Sheets!</strong> (${exportResult.updatedRange})${openLink}`;
+    box.innerHTML = `<strong>Exported to Google Sheets!</strong> (${escapeHtml(exportResult.updatedRange)})${openLink}`;
   } else {
-    box.innerHTML = `<strong>Export Preview:</strong> ${exportResult.message}<br><code>${exportResult.csvRow}</code>`;
+    box.innerHTML = `<strong>Export Preview:</strong> ${escapeHtml(exportResult.message)}<br><code>${escapeHtml(exportResult.csvRow)}</code>`;
   }
 }
 
@@ -449,7 +489,7 @@ el('btnExportSheets').addEventListener('click', async () => {
   } catch (err) {
     box.classList.remove('hidden');
     box.classList.add('export-error');
-    box.innerHTML = `<strong>Export Notice:</strong> ${err.message}`;
+    box.innerHTML = `<strong>Export Notice:</strong> ${escapeHtml(err.message)}`;
   }
 });
 
@@ -458,7 +498,7 @@ async function loadCourseWorkForSelected() {
   if (!courseId) return;
   const { courseWork } = await api(`/api/classroom/courses/${courseId}/coursework`);
   el('classroomWorkSelect').innerHTML = courseWork
-    .map((cw) => `<option value="${cw.id}">${cw.title}</option>`)
+    .map((cw) => `<option value="${escapeHtml(cw.id)}">${escapeHtml(cw.title)}</option>`)
     .join('');
 }
 
@@ -478,14 +518,14 @@ el('btnPushClassroom').addEventListener('click', async () => {
       return;
     }
     el('classroomCourseSelect').innerHTML = courses
-      .map((c) => `<option value="${c.id}">${c.name}</option>`)
+      .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`)
       .join('');
     await loadCourseWorkForSelected();
     el('classroomBar').classList.remove('hidden');
   } catch (err) {
     box.classList.remove('hidden');
     box.classList.add('export-error');
-    box.innerHTML = `<strong>Classroom Notice:</strong> ${err.message}`;
+    box.innerHTML = `<strong>Classroom Notice:</strong> ${escapeHtml(err.message)}`;
   }
 });
 
@@ -513,19 +553,19 @@ el('btnConfirmPushClassroom').addEventListener('click', async () => {
     box.classList.remove('hidden', 'export-error');
     if (classroomResult.mode === 'google-classroom') {
       const linkHtml = classroomResult.classroomLink
-        ? ` — <a href="${classroomResult.classroomLink}" target="_blank" rel="noopener" style="color:#0e613b;font-weight:800;text-decoration:underline;">Open in Google Classroom ↗</a>`
+        ? ` — <a href="${escapeHtml(classroomResult.classroomLink)}" target="_blank" rel="noopener" style="color:#0e613b;font-weight:800;text-decoration:underline;">Open in Google Classroom ↗</a>`
         : '';
       const extraNote = classroomResult.note
-        ? `<br><span class="muted">${classroomResult.note}</span>`
+        ? `<br><span class="muted">${escapeHtml(classroomResult.note)}</span>`
         : '';
-      box.innerHTML = `<strong>Posted Live to Google Classroom!</strong> Score: <code>${classroomResult.draftGrade} / ${classroomResult.maxPoints}</code>${linkHtml}${extraNote}`;
+      box.innerHTML = `<strong>Posted Live to Google Classroom!</strong> Score: <code>${escapeHtml(classroomResult.draftGrade)} / ${escapeHtml(classroomResult.maxPoints)}</code>${linkHtml}${extraNote}`;
     } else {
-      box.innerHTML = `<strong>Classroom Preview:</strong> ${classroomResult.message}<br><code>${JSON.stringify(classroomResult.payload)}</code>`;
+      box.innerHTML = `<strong>Classroom Preview:</strong> ${escapeHtml(classroomResult.message)}<br><code>${escapeHtml(JSON.stringify(classroomResult.payload))}</code>`;
     }
   } catch (err) {
     box.classList.remove('hidden');
     box.classList.add('export-error');
-    box.innerHTML = `<strong>Classroom Push Failed:</strong> ${err.message}`;
+    box.innerHTML = `<strong>Classroom Push Failed:</strong> ${escapeHtml(err.message)}`;
   } finally {
     btn.disabled = false;
     btn.textContent = 'Post to Classroom';
@@ -539,27 +579,8 @@ el('reviewSheetImg').addEventListener('click', () => {
 el('btnDownloadCsv').addEventListener('click', () => {
   if (!state.activeSubmission) return;
   const sub = state.activeSubmission;
-  const f = sub.teacher_final || sub.ai_draft;
-  const pct = Math.round((f.total_score / (f.max_total_score || 1)) * 100);
-  const qBreakdown = f.questions.map((q) => `${q.question_id}: ${q.score}/${q.max_score}`).join(' | ');
-  const header =
-    'Submission ID,Student,Rubric,Total Score,Max Score,Percentage,Weak Topics,Question Breakdown,Approved At';
-  const row = [
-    sub.id,
-    f.student_identifier,
-    sub.rubric_title,
-    f.total_score,
-    f.max_total_score,
-    `${pct}%`,
-    (f.overall_weak_topics || []).join(', ') || 'None',
-    qBreakdown,
-    sub.approved_at || new Date().toISOString(),
-  ]
-    .map((v) => `"${String(v).replace(/"/g, '""')}"`)
-    .join(',');
-  const blob = new Blob([`${header}\n${row}\n`], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = `/api/submissions/${encodeURIComponent(sub.id)}/csv`;
   a.download = `markmate-${sub.id}.csv`;
   a.click();
 });
@@ -608,38 +629,77 @@ el('newRubricForm').addEventListener('submit', async (e) => {
 
 el('btnSettings').addEventListener('click', async () => {
   const s = await api('/api/settings');
+  state.serverSettingsEditable = Boolean(s.serverSettingsEditable);
+  state.serverKey = Boolean(s.geminiConfigured);
+  state.geminiKeyMasked = s.geminiKeyMasked || '';
+
+  // Never pre-fill secret values into DOM inputs
+  el('cfgGeminiKey').value = '';
+  el('cfgWorkspaceToken').value = '';
+  el('cfgClassroomToken').value = '';
+
+  const statusText = s.geminiConfigured
+    ? `A default Gemini key is configured on the server (${s.geminiKeyMasked || '***'}). Paste your own key below to use your own quota instead.`
+    : 'No default server key is configured. Bring your own free Gemini API key from Google AI Studio below to grade live.';
+  el('geminiKeyStatusText').textContent = sessionGeminiKey
+    ? `${statusText} (Your own key is active for this browser tab.)`
+    : statusText;
+  el('cfgGeminiKey').placeholder = 'Paste your own key from aistudio.google.com/apikey';
+
+  el('btnClearSessionKey').classList.toggle('hidden', !sessionGeminiKey);
+
+  // Server-level fields stay visible and pre-filled; they are read-only on hosted deployments
+  // (configured through environment variables there).
+  const editable = Boolean(s.serverSettingsEditable);
   el('cfgOAuthClientId').value = s.googleOAuthClientId || '';
   el('cfgGeminiModel').value = s.geminiModel || 'gemini-4-hydrogen';
   el('cfgSheetId').value = s.sheetsSpreadsheetId || '';
-  el('cfgGeminiKey').value = getUserGeminiKey();
+  for (const id of ['cfgOAuthClientId', 'cfgGeminiModel', 'cfgSheetId']) {
+    el(id).readOnly = !editable;
+  }
+  el('serverConfigNote').classList.toggle('hidden', editable);
+  el('advancedTokens').classList.toggle('hidden', !editable);
   el('settingsModal').showModal();
 });
 
-el('btnCloseSettings').addEventListener('click', () => el('settingsModal').close());
+el('btnClearSessionKey').addEventListener('click', () => {
+  sessionGeminiKey = '';
+  writeSessionKey('');
+  el('cfgGeminiKey').value = '';
+  el('btnClearSessionKey').classList.add('hidden');
+  updateGeminiPill();
+  el('settingsModal').close();
+});
+
+el('btnCloseSettings').addEventListener('click', () => {
+  el('cfgGeminiKey').value = '';
+  el('settingsModal').close();
+});
 
 el('settingsForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   showError('');
   try {
-    // Bring-your-own-key: keep the Gemini key in this browser only.
-    try {
-      const k = el('cfgGeminiKey').value.trim();
-      if (k) localStorage.setItem('markmate_gemini_key', k);
-      else localStorage.removeItem('markmate_gemini_key');
-    } catch {
-      /* storage unavailable */
+    const enteredKey = el('cfgGeminiKey').value.trim();
+    if (enteredKey) {
+      sessionGeminiKey = enteredKey;
+      writeSessionKey(enteredKey);
     }
-    await api('/api/settings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        googleOAuthClientId: el('cfgOAuthClientId').value,
-        geminiModel: el('cfgGeminiModel').value,
-        sheetsSpreadsheetId: el('cfgSheetId').value,
-        workspaceAccessToken: el('cfgWorkspaceToken').value,
-        classroomAccessToken: el('cfgClassroomToken').value,
-      }),
-    });
+    el('cfgGeminiKey').value = '';
+
+    if (state.serverSettingsEditable) {
+      await api('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          googleOAuthClientId: el('cfgOAuthClientId').value,
+          geminiModel: el('cfgGeminiModel').value,
+          sheetsSpreadsheetId: el('cfgSheetId').value,
+          workspaceAccessToken: el('cfgWorkspaceToken').value,
+          classroomAccessToken: el('cfgClassroomToken').value,
+        }),
+      });
+    }
     el('cfgWorkspaceToken').value = '';
     el('cfgClassroomToken').value = '';
     el('settingsModal').close();

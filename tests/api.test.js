@@ -53,7 +53,29 @@ describe('MarkMate API end-to-end', () => {
     assert.ok(courses.length >= 1);
   });
 
-  it('grades demo sheet, blocks unapproved export/classroom push, allows teacher edit + approval, and exports', async () => {
+  it('creates a custom rubric and rejects invalid rubric payloads cleanly', async () => {
+    const badRes = await fetch(`${baseUrl}/api/rubrics`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: '', questions: [] }),
+    });
+    assert.equal(badRes.status, 400);
+
+    const createRes = await fetch(`${baseUrl}/api/rubrics`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Unit Test Physics',
+        subject: 'Physics',
+        questions: [{ question_id: 'Q1', prompt: 'State Ohm law', max_score: 3, criteria: 'V=IR' }],
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const { rubric } = await createRes.json();
+    assert.ok(rubric.id.startsWith('rubric-'));
+  });
+
+  it('grades demo sheet, blocks unapproved export/classroom push, allows teacher edit + approval, and exports CSV/Sheets/Classroom', async () => {
     const form = new FormData();
     form.append('rubric_id', 'rubric-science-bio-10');
     form.append('demo', 'true');
@@ -95,6 +117,13 @@ describe('MarkMate API end-to-end', () => {
     assert.equal(approved.teacher_edits_count, 1);
     assert.equal(approved.teacher_final.total_score, 10);
 
+    // CSV download endpoint returns RFC4180 CSV content
+    const csvRes = await fetch(`${baseUrl}/api/submissions/${submission.id}/csv`);
+    assert.equal(csvRes.status, 200);
+    const csvBody = await csvRes.text();
+    assert.ok(csvBody.includes('Submission ID,Student,Rubric'));
+    assert.ok(csvBody.includes(submission.id));
+
     // Export and Classroom push succeed after approval
     const exportRes = await fetch(`${baseUrl}/api/submissions/${submission.id}/export`, {
       method: 'POST',
@@ -113,5 +142,15 @@ describe('MarkMate API end-to-end', () => {
     assert.equal(pushRes.status, 200);
     const { classroomResult } = await pushRes.json();
     assert.equal(classroomResult.payload.draftGrade, 10);
+  });
+
+  it('returns 404 JSON for unknown API routes and missing submissions', async () => {
+    const missingSub = await fetch(`${baseUrl}/api/submissions/sub-does-not-exist`);
+    assert.equal(missingSub.status, 404);
+
+    const unknownApi = await fetch(`${baseUrl}/api/unknown-endpoint`);
+    assert.equal(unknownApi.status, 404);
+    const body = await unknownApi.json();
+    assert.equal(body.error, 'Not found');
   });
 });

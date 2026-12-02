@@ -1,6 +1,10 @@
 import { GoogleGenAI } from '@google/genai';
 import { config, GEMINI_KEY_HELP, isGeminiConfigured } from '../config.js';
+import { normalizeGradeResult } from '../domain/grading.js';
+import { AppError, GeminiKeyError } from '../errors.js';
 import { GRADING_RESPONSE_SCHEMA } from '../schemas.js';
+
+export { GeminiKeyError, normalizeGradeResult };
 
 const SYSTEM_INSTRUCTION = `You are MarkMate, an expert, fair, and supportive Indian school grading assistant.
 Your job is to read handwritten student answer sheets (which may be in English, Hindi, Kannada, or code-mixed English + Hindi/Kannada) and grade each answer strictly against the teacher's rubric.
@@ -13,7 +17,27 @@ Rules:
 5. Tag specific missed concepts in "weak_topics" (short 2-4 word topic labels).
 6. Score strictly within [0, max_score] for each question.`;
 
-function buildRubricPrompt(rubric, teacherNotes = '') {
+export const FALLBACK_MODELS = [
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-4-neon',
+  'gemini-3.5-flash',
+  'gemini-flash-latest',
+];
+
+function isRetryableModelError(msg) {
+  return /\b(404|429|503)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|NOT_FOUND|high demand|overloaded|ECONNRESET|ETIMEDOUT/i.test(
+    msg
+  );
+}
+
+function isInvalidKeyError(msg) {
+  return /\b(401|403)\b|API key not valid|API_KEY_INVALID|PERMISSION_DENIED|UNAUTHENTICATED/i.test(
+    msg
+  );
+}
+
+export function buildRubricPrompt(rubric, teacherNotes = '') {
   const criteriaLines = rubric.questions
     .map(
       (q) =>
@@ -36,80 +60,15 @@ Return structured JSON matching the required schema.`;
 }
 
 /**
- * Grade a handwritten answer sheet image using Gemini Multimodal API.
+ * Invokes Gemini with ordered model fallback across transient 503/429/404 errors.
  */
-export async function gradeAnswerSheet({
-  imageBuffer,
-  mimeType,
-  rubric,
-  teacherNotes = '',
-  apiKey = '',
-}) {
-  const key = (apiKey || '').trim() || (isGeminiConfigured() ? config.geminiApiKey : '');
-  if (!key) {
-    throw new GeminiKeyError(`No Gemini API key found. ${GEMINI_KEY_HELP}`);
-  }
-
-  const ai = new GoogleGenAI({ apiKey: key });
-
-  let response;
-  try {
-    response = await requestGrade(ai, { imageBuffer, mimeType, rubric, teacherNotes });
-  } catch (err) {
-    const msg = String(err?.message || '');
-    if (/\b(401|403)\b|API key not valid|API_KEY_INVALID|PERMISSION_DENIED|UNAUTHENTICATED/i.test(msg)) {
-      throw new GeminiKeyError(`Your Gemini API key is invalid or expired. ${GEMINI_KEY_HELP}`);
-    }
-    if (isRetryableModelError(msg)) {
-      throw new Error(
-        'Gemini models are temporarily busy (high demand on free tier). Wait 10 seconds and click Grade again, or use Instant Preview.'
-      );
-    }
-    throw err;
-  }
-
-  const rawText = response.text;
-  if (!rawText) {
-    throw new Error('Gemini returned an empty response.');
-  }
-
-  const parsed = JSON.parse(rawText);
-  return normalizeGradeResult(parsed, rubric);
-}
-
-export class GeminiKeyError extends Error {
-  constructor(message) {
-    super(message);
-    this.name = 'GeminiKeyError';
-  }
-}
-
-const FALLBACK_MODELS = [
-  'gemini-4-hydrogen',
-  'gemini-3.8-flash',
-  'gemini-4-neon',
-  'gemini-3.5-flash',
-  'gemini-flash-latest',
-];
-
-function isRetryableModelError(msg) {
-  return /\b(404|429|503)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|NOT_FOUND|high demand|overloaded/i.test(
-    msg
-  );
-}
-
-async function requestGrade(ai, { imageBuffer, mimeType, rubric, teacherNotes }) {
+async function requestWithModelFallback(ai, { imageBuffer, mimeType, rubric, teacherNotes }) {
   const modelsToTry = [...new Set([config.geminiModel, ...FALLBACK_MODELS].filter(Boolean))];
   const contents = [
     {
       role: 'user',
       parts: [
-        {
-          inlineData: {
-            mimeType,
-            data: imageBuffer.toString('base64'),
-          },
-        },
+        { inlineData: { mimeType, data: imageBuffer.toString('base64') } },
         { text: buildRubricPrompt(rubric, teacherNotes) },
       ],
     },
@@ -124,62 +83,58 @@ async function requestGrade(ai, { imageBuffer, mimeType, rubric, teacherNotes })
   let lastErr;
   for (const model of modelsToTry) {
     try {
-      return await ai.models.generateContent({
-        model,
-        contents,
-        config: generationConfig,
-      });
+      return await ai.models.generateContent({ model, contents, config: generationConfig });
     } catch (err) {
       lastErr = err;
-      const msg = String(err?.message || '');
-      if (!isRetryableModelError(msg)) {
+      if (!isRetryableModelError(String(err?.message || ''))) {
         throw err;
       }
     }
   }
-
   throw lastErr;
 }
 
 /**
- * Ensures scores stay within rubric bounds and totals are computed consistently.
+ * Grade a handwritten answer sheet image using Gemini Multimodal API.
  */
-export function normalizeGradeResult(result, rubric) {
-  const maxByQuestion = new Map(rubric.questions.map((q) => [q.question_id, q.max_score]));
+export async function gradeAnswerSheet({
+  imageBuffer,
+  mimeType,
+  rubric,
+  teacherNotes = '',
+  apiKey = '',
+  clientFactory = (key) => new GoogleGenAI({ apiKey: key }),
+}) {
+  const key = (apiKey || '').trim() || (isGeminiConfigured() ? config.geminiApiKey : '');
+  if (!key) {
+    throw new GeminiKeyError(`No Gemini API key found. ${GEMINI_KEY_HELP}`);
+  }
 
-  const questions = (result.questions || []).map((q) => {
-    const rubricMax = maxByQuestion.get(q.question_id) ?? q.max_score ?? 5;
-    const boundedScore = Math.max(0, Math.min(rubricMax, Number(q.score) || 0));
-    const confidence = ['high', 'medium', 'low'].includes(q.confidence) ? q.confidence : 'medium';
+  const ai = clientFactory(key);
 
-    return {
-      question_id: q.question_id,
-      transcribed_answer: q.transcribed_answer || '',
-      quoted_evidence: Array.isArray(q.quoted_evidence) ? q.quoted_evidence : [],
-      score: boundedScore,
-      max_score: rubricMax,
-      confidence,
-      feedback: q.feedback || '',
-      weak_topics: Array.isArray(q.weak_topics) ? q.weak_topics : [],
-    };
-  });
+  let response;
+  try {
+    response = await requestWithModelFallback(ai, { imageBuffer, mimeType, rubric, teacherNotes });
+  } catch (err) {
+    const msg = String(err?.message || '');
+    if (isInvalidKeyError(msg)) {
+      throw new GeminiKeyError(`Your Gemini API key is invalid or expired. ${GEMINI_KEY_HELP}`);
+    }
+    if (isRetryableModelError(msg)) {
+      throw new AppError(
+        'Gemini models are temporarily busy (high demand on free tier). Wait 10 seconds and click Grade again, or use Instant Preview.',
+        { statusCode: 503, code: 'MODEL_UNAVAILABLE' }
+      );
+    }
+    throw err;
+  }
 
-  const totalScore = questions.reduce((sum, q) => sum + q.score, 0);
-  const maxTotalScore = questions.reduce((sum, q) => sum + q.max_score, 0);
+  const rawText = response?.text;
+  if (!rawText) {
+    throw new Error('Gemini returned an empty response.');
+  }
 
-  return {
-    student_identifier: result.student_identifier || 'Unknown Student',
-    detected_languages: Array.isArray(result.detected_languages)
-      ? result.detected_languages
-      : ['English'],
-    questions,
-    overall_weak_topics: Array.isArray(result.overall_weak_topics)
-      ? result.overall_weak_topics
-      : [],
-    overall_summary: result.overall_summary || '',
-    total_score: totalScore,
-    max_total_score: maxTotalScore,
-  };
+  return normalizeGradeResult(JSON.parse(rawText), rubric);
 }
 
 /**
