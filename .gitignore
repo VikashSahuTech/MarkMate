@@ -10,3 +10,5 @@ client_secret*.json
 
 submission-media/
 preflight.yml
+
+.vscode/

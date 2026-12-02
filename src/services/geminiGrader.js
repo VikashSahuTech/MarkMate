@@ -60,6 +60,11 @@ export async function gradeAnswerSheet({
     if (/\b(401|403)\b|API key not valid|API_KEY_INVALID|PERMISSION_DENIED|UNAUTHENTICATED/i.test(msg)) {
       throw new GeminiKeyError(`Your Gemini API key is invalid or expired. ${GEMINI_KEY_HELP}`);
     }
+    if (isRetryableModelError(msg)) {
+      throw new Error(
+        'Gemini models are temporarily busy (high demand on free tier). Wait 10 seconds and click Grade again, or use Instant Preview.'
+      );
+    }
     throw err;
   }
 
@@ -79,30 +84,61 @@ export class GeminiKeyError extends Error {
   }
 }
 
+const FALLBACK_MODELS = [
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-4-neon',
+  'gemini-3.5-flash',
+  'gemini-flash-latest',
+];
+
+function isRetryableModelError(msg) {
+  return /\b(404|429|503)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|NOT_FOUND|high demand|overloaded/i.test(
+    msg
+  );
+}
+
 async function requestGrade(ai, { imageBuffer, mimeType, rubric, teacherNotes }) {
-  return ai.models.generateContent({
-    model: config.geminiModel,
-    contents: [
-      {
-        role: 'user',
-        parts: [
-          {
-            inlineData: {
-              mimeType,
-              data: imageBuffer.toString('base64'),
-            },
+  const modelsToTry = [...new Set([config.geminiModel, ...FALLBACK_MODELS].filter(Boolean))];
+  const contents = [
+    {
+      role: 'user',
+      parts: [
+        {
+          inlineData: {
+            mimeType,
+            data: imageBuffer.toString('base64'),
           },
-          { text: buildRubricPrompt(rubric, teacherNotes) },
-        ],
-      },
-    ],
-    config: {
-      systemInstruction: SYSTEM_INSTRUCTION,
-      responseMimeType: 'application/json',
-      responseSchema: GRADING_RESPONSE_SCHEMA,
-      temperature: 0.1,
+        },
+        { text: buildRubricPrompt(rubric, teacherNotes) },
+      ],
     },
-  });
+  ];
+  const generationConfig = {
+    systemInstruction: SYSTEM_INSTRUCTION,
+    responseMimeType: 'application/json',
+    responseSchema: GRADING_RESPONSE_SCHEMA,
+    temperature: 0.1,
+  };
+
+  let lastErr;
+  for (const model of modelsToTry) {
+    try {
+      return await ai.models.generateContent({
+        model,
+        contents,
+        config: generationConfig,
+      });
+    } catch (err) {
+      lastErr = err;
+      const msg = String(err?.message || '');
+      if (!isRetryableModelError(msg)) {
+        throw err;
+      }
+    }
+  }
+
+  throw lastErr;
 }
 
 /**
