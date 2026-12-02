@@ -6,8 +6,9 @@
 
 ### **Grade handwritten answer sheets against your own rubric — with verbatim quoted evidence and the teacher always in control.**
 
-[![Launch Live App](https://img.shields.io/badge/%F0%9F%9A%80_Launch_Live_App-Cloud_Run_(Mumbai)-137a4b?style=for-the-badge)](https://markmate-4948181971.asia-south1.run.app)
-[![Health Status](https://img.shields.io/badge/%F0%9F%A9%BA_API_Health-Online_(Gemini_4)-0f3627?style=for-the-badge)](https://markmate-4948181971.asia-south1.run.app/api/health)
+[![Launch Live App (Render)](https://img.shields.io/badge/%F0%9F%9A%80_Launch_Live_App-Render_(Active)-137a4b?style=for-the-badge)](https://markmate-hlhw.onrender.com)
+[![Cloud Run (Inactive)](https://img.shields.io/badge/%E2%98%81%EF%B8%8F_Cloud_Run-Inactive_Till_Further_Notice-567066?style=for-the-badge)](https://markmate-4948181971.asia-south1.run.app)
+[![Health Status](https://img.shields.io/badge/%F0%9F%A9%BA_API_Health-Online_(Gemini_4)-0f3627?style=for-the-badge)](https://markmate-hlhw.onrender.com/api/health)
 [![Open in Cloud Shell](https://img.shields.io/badge/%E2%98%81%EF%B8%8F_Run_Your_Own-Google_Cloud_Shell-1a73e8?style=for-the-badge)](https://ssh.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/VikashSahuTech/MarkMate)
 
 </div>
@@ -16,18 +17,18 @@
 
 ## ⚡ Test It Live Right Now (Zero Setup, 4 Clicks!)
 
-MarkMate is deployed live on **Google Cloud Run (`asia-south1`)** backed by **Gemini 4 (`gemini-4-hydrogen`)** and **Cloud Firestore**. You can test the entire workflow in under 30 seconds directly in your browser or phone:
+MarkMate has **two deployments** from `main` — active on **Render** (`https://markmate-hlhw.onrender.com`) and deployed earlier on **Google Cloud Run (`asia-south1`)** (`https://markmate-4948181971.asia-south1.run.app`, *inactive till further notice*) — backed by **Gemini 4 (`gemini-4-hydrogen`)**. You can test the entire workflow in under 30 seconds directly in your browser or phone:
 
 | Resource | Live URL | Purpose |
 | :--- | :--- | :--- |
-| **🌐 Primary Live App (Cloud Run)** | **https://markmate-4948181971.asia-south1.run.app** | Full web & mobile camera grading workspace |
-| **🌐 Mirror Cloud Run Endpoint** | **https://markmate-f3qeue2mcq-el.a.run.app** | Alternate regional Cloud Run route |
+| **🌐 Primary Live App (Cloud Run)** | **https://markmate-4948181971.asia-south1.run.app** *(inactive till further notice)* &nbsp;\|&nbsp; **https://markmate-hlhw.onrender.com** *(Active — Render)* | Deployed in both places; use the active Render link to test live |
+| **🌐 Mirror Cloud Run Endpoint** | **https://markmate-f3qeue2mcq-el.a.run.app** *(inactive till further notice)* | Alternate regional Cloud Run route |
 | **📊 Your Own Google Sheet** | Sign in with Google, then export | A formatted gradebook is auto-created in the teacher's own Drive |
-| **🩺 Production Health Probe** | **https://markmate-4948181971.asia-south1.run.app/api/health** | Verifies live `gemini-4-hydrogen` + `firestore` state |
+| **🩺 Production Health Probe** | **https://markmate-4948181971.asia-south1.run.app/api/health** *(inactive)* &nbsp;\|&nbsp; **https://markmate-hlhw.onrender.com/api/health** *(Active)* | Verifies live `gemini-4-hydrogen` + storage state |
 | **📦 GitHub Repository** | **https://github.com/VikashSahuTech/MarkMate** | Full source, tests, Dockerfile & Chrome Side Panel |
 
 ### Judge / Teacher 30-Second Walkthrough
-1. **Open [markmate-4948181971.asia-south1.run.app](https://markmate-4948181971.asia-south1.run.app)** on desktop or mobile.
+1. **Open [markmate-hlhw.onrender.com](https://markmate-hlhw.onrender.com)** *(or [markmate-4948181971.asia-south1.run.app](https://markmate-4948181971.asia-south1.run.app) — inactive till further notice)* on desktop or mobile.
 2. **Grade in 1 Click:** Click **`📄 Hindi + English`** *(or **`📄 English Sheet`**, **`📄 Kannada + English`**, or snap/upload your own handwritten sheet)*. Watch **Gemini 4** transcribe code-mixed handwriting, quote verbatim lines as evidence, and tag weak topics in **~12 seconds**.
 3. **Teacher-in-Control Review:** Zoom the answer sheet image beside the quotes, adjust any mark or feedback inline, and click **`1. Approve Marks`** *(our backend enforces a hard `HTTP 400` lock against exporting unapproved grades)*.
 4. **1-Click Export to Google Workspace:**
@@ -129,7 +130,7 @@ All three handwritten-style test sheets below are bundled right inside the live 
 
 ### Verified Live End-to-End Google Workspace Proof
 
-Every stage below was captured live from the production Cloud Run deployment (`markmate-4948181971.asia-south1.run.app`):
+Every stage below was captured live from the production deployment (`markmate-hlhw.onrender.com` / earlier Cloud Run `markmate-4948181971.asia-south1.run.app`, inactive till further notice):
 
 | **1. Evidence-Quoted Review & 1-Click Sheets Export** | **2. Auto-Created Gradebook in Teacher's Google Drive** |
 | :---: | :---: |

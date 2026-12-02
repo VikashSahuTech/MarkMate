@@ -1,4 +1,4 @@
-const API_BASE = 'http://localhost:8080';
+const API_BASE = 'https://markmate-hlhw.onrender.com';
 let activeSub = null;
 let demoCounter = 0;
 

@@ -4,7 +4,7 @@
 
 ## Try It in 30 Seconds (no install)
 
-1. Open **https://markmate-4948181971.asia-south1.run.app**
+1. Open **https://markmate-4948181971.asia-south1.run.app** *(inactive till further notice)* or **https://markmate-hlhw.onrender.com** *(Active — Render)*
 2. Click **Instant Preview** for an immediate demo (no key needed), or click **Hindi + English** / **Kannada + English** / **English Sheet** to grade a real handwritten sample live with Gemini 4. Live grading uses a Gemini key: paste your own free key once in **Setup** (aistudio.google.com/apikey). It stays in your browser only.
 3. Review the quoted evidence, edit marks, click **Approve**.
 4. Click **Sign in with Google (Teacher)** → **Export to Google Sheets**. MarkMate creates a formatted gradebook **in your own Drive** and appends the approved row. You can also post the grade to Google Classroom.
@@ -60,8 +60,8 @@ Built end-to-end during the sprint (backed by 12 years of backend engineering ex
 
 ## Links
 
-- **Live app (Cloud Run):** https://markmate-4948181971.asia-south1.run.app
-- **Health probe:** https://markmate-4948181971.asia-south1.run.app/api/health
+- **Live app (Cloud Run):** https://markmate-4948181971.asia-south1.run.app *(inactive till further notice)* | **Active (Render):** https://markmate-hlhw.onrender.com
+- **Health probe:** https://markmate-4948181971.asia-south1.run.app/api/health *(inactive till further notice)* | **Active (Render):** https://markmate-hlhw.onrender.com/api/health
 - **GitHub repository:** https://github.com/VikashSahuTech/MarkMate
 - **README + rendered architecture diagrams:** https://vikashsahutech.github.io/MarkMate/
 
